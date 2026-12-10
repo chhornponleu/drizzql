@@ -1,0 +1,89 @@
+package dev.drizzql.query;
+
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+import java.io.IOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import javax.tools.DiagnosticCollector;
+import javax.tools.JavaCompiler;
+import javax.tools.JavaFileObject;
+import javax.tools.StandardJavaFileManager;
+import javax.tools.ToolProvider;
+import org.junit.jupiter.api.Test;
+
+final class CompileTimeTypingTest {
+    private static final String TABLE = """
+            import dev.drizzql.query.Select;
+            import dev.drizzql.query.Update;
+            import dev.drizzql.schema.*;
+            final class Task {
+              static final class TableDef extends Table {
+                static final TableDef TASKS = new TableDef();
+                final ComparableColumn<Long> id = bigintColumn("id", false);
+                final StringColumn title = varcharColumn("title", false);
+                private TableDef() { super("tasks"); }
+              }
+            }
+            """;
+
+    @Test
+    void stringLikeAndTypedSelectionCompile() throws Exception {
+        assertTrue(compile("""
+                %s
+                final class Valid {
+                  static void query() {
+                    Select.from(Task.TableDef.TASKS)
+                      .select(Task.TableDef.TASKS.id, Task.TableDef.TASKS.title)
+                      .where(Task.TableDef.TASKS.title.like("fix%%"));
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    @Test
+    void numericLikeFailsCompilation() throws Exception {
+        assertFalse(compile("""
+                %s
+                final class InvalidLike {
+                  static void query() {
+                    Task.TableDef.TASKS.id.like("1%%");
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    @Test
+    void assigningStringToNumericColumnFailsCompilation() throws Exception {
+        assertFalse(compile("""
+                %s
+                final class InvalidAssignment {
+                  static void query() {
+                    Update.table(Task.TableDef.TASKS).set(Task.TableDef.TASKS.id, "wrong");
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    private boolean compile(String source) throws IOException {
+        JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
+        if (compiler == null) {
+            throw new IllegalStateException("The Java compiler is required for compile-time tests");
+        }
+        Path directory = Files.createTempDirectory("drizzql-compile-test");
+        Path sourceFile = directory.resolve("Example.java");
+        Files.writeString(sourceFile, source, StandardCharsets.UTF_8);
+        DiagnosticCollector<JavaFileObject> diagnostics = new DiagnosticCollector<>();
+        try (StandardJavaFileManager manager = compiler.getStandardFileManager(diagnostics, null, null)) {
+            Iterable<? extends JavaFileObject> files = manager.getJavaFileObjects(sourceFile.toFile());
+            List<String> options = List.of(
+                    "--release", "21",
+                    "-classpath", System.getProperty("java.class.path"),
+                    "-d", directory.toString());
+            return Boolean.TRUE.equals(compiler.getTask(null, manager, diagnostics, options, null, files).call());
+        }
+    }
+}
