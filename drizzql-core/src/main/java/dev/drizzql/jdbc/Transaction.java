@@ -7,7 +7,9 @@ import dev.drizzql.query.Update;
 import dev.drizzql.schema.Column;
 import dev.drizzql.schema.Table;
 import dev.drizzql.relation.QueryExecutor;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Objects;
 
 public interface Transaction extends QueryExecutor {
     <T> List<T> select(Select query, RowMapper<T> mapper);
@@ -38,6 +40,19 @@ public interface Transaction extends QueryExecutor {
 
     int update(Update query);
 
+    default int[] updateBatch(List<Update> queries) {
+        List<Update> batch = List.copyOf(Objects.requireNonNull(queries, "queries"));
+        int[] counts = new int[batch.size()];
+        for (int index = 0; index < batch.size(); index++) {
+            counts[index] = update(batch.get(index));
+        }
+        return counts;
+    }
+
+    default int[] updateBatch(Update... queries) {
+        return updateBatch(Arrays.asList(Objects.requireNonNull(queries, "queries")));
+    }
+
     default TableUpdate update(Table table) {
         return new TableUpdate(table, this::update);
     }
@@ -49,6 +64,19 @@ public interface Transaction extends QueryExecutor {
     }
 
     int insert(Insert query);
+
+    default int[] insertBatch(List<Insert> queries) {
+        List<Insert> batch = List.copyOf(Objects.requireNonNull(queries, "queries"));
+        int[] counts = new int[batch.size()];
+        for (int index = 0; index < batch.size(); index++) {
+            counts[index] = insert(batch.get(index));
+        }
+        return counts;
+    }
+
+    default int[] insertBatch(Insert... queries) {
+        return insertBatch(Arrays.asList(Objects.requireNonNull(queries, "queries")));
+    }
 
     <T> T transaction(TransactionBody<T> body);
 }

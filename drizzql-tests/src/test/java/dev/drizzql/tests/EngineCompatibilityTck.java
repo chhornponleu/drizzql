@@ -90,6 +90,53 @@ abstract class EngineCompatibilityTck {
     }
 
     @Test
+    void executesInsertAndUpdateBatches() {
+        Drizzql db = new Drizzql(dataSource(), dialect());
+        int[] inserted = db.insertBatch(
+                Insert.into(CompatibilityTasks.TABLE)
+                        .set(CompatibilityTasks.ID, 10L)
+                        .set(CompatibilityTasks.TITLE, "first")
+                        .set(CompatibilityTasks.STATUS, CompatibilityStatus.ACTIVE)
+                        .set(CompatibilityTasks.EXTERNAL_ID, UUID.randomUUID())
+                        .set(CompatibilityTasks.CREATED_AT, Instant.EPOCH),
+                Insert.into(CompatibilityTasks.TABLE)
+                        .set(CompatibilityTasks.ID, 11L)
+                        .set(CompatibilityTasks.TITLE, "second")
+                        .set(CompatibilityTasks.STATUS, CompatibilityStatus.ACTIVE)
+                        .set(CompatibilityTasks.EXTERNAL_ID, UUID.randomUUID())
+                        .set(CompatibilityTasks.CREATED_AT, Instant.EPOCH));
+        assertBatchSuccess(inserted);
+
+        int[] updated = db.transaction(tx -> tx.updateBatch(
+                Update.table(CompatibilityTasks.TABLE)
+                        .set(CompatibilityTasks.TITLE, "first updated")
+                        .where(CompatibilityTasks.ID.eq(10L)),
+                Update.table(CompatibilityTasks.TABLE)
+                        .set(CompatibilityTasks.STATUS, CompatibilityStatus.DONE)
+                        .where(CompatibilityTasks.ID.eq(11L))));
+        assertBatchSuccess(updated);
+
+        assertEquals(List.of("first updated"), db.select(
+                Select.from(CompatibilityTasks.TABLE)
+                        .select(CompatibilityTasks.TITLE)
+                        .where(CompatibilityTasks.ID.eq(10L)),
+                (row, rowNumber) -> row.get(CompatibilityTasks.TITLE)));
+        assertEquals(List.of(CompatibilityStatus.DONE), db.select(
+                Select.from(CompatibilityTasks.TABLE)
+                        .select(CompatibilityTasks.STATUS)
+                        .where(CompatibilityTasks.ID.eq(11L)),
+                (row, rowNumber) -> row.get(CompatibilityTasks.STATUS)));
+    }
+
+    private static void assertBatchSuccess(int[] counts) {
+        assertEquals(2, counts.length);
+        for (int count : counts) {
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    count == 1 || count == Statement.SUCCESS_NO_INFO);
+        }
+    }
+
+    @Test
     void releasesResourcesAfterMapperAndSqlFailures() {
         Drizzql db = new Drizzql(dataSource(), dialect());
         assertThrows(DataAccessException.class,

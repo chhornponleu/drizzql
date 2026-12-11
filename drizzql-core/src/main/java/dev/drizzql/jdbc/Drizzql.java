@@ -11,6 +11,7 @@ import dev.drizzql.schema.Table;
 import dev.drizzql.sql.Dialect;
 import java.sql.Connection;
 import java.sql.SQLException;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Objects;
 import javax.sql.DataSource;
@@ -92,6 +93,18 @@ public class Drizzql implements QueryExecutor {
         return withConnection(operations -> operations.update(query));
     }
 
+    public int[] updateBatch(List<Update> queries) {
+        List<Update> batch = List.copyOf(Objects.requireNonNull(queries, "queries"));
+        if (batch.isEmpty()) {
+            return new int[0];
+        }
+        return withConnection(operations -> operations.updateBatch(batch));
+    }
+
+    public int[] updateBatch(Update... queries) {
+        return updateBatch(Arrays.asList(Objects.requireNonNull(queries, "queries")));
+    }
+
     public TableUpdate update(Table table) {
         return new TableUpdate(table, this::update);
     }
@@ -106,6 +119,18 @@ public class Drizzql implements QueryExecutor {
 
     public int insert(Insert query) {
         return withConnection(operations -> operations.insert(query));
+    }
+
+    public int[] insertBatch(List<Insert> queries) {
+        List<Insert> batch = List.copyOf(Objects.requireNonNull(queries, "queries"));
+        if (batch.isEmpty()) {
+            return new int[0];
+        }
+        return withConnection(operations -> operations.insertBatch(batch));
+    }
+
+    public int[] insertBatch(Insert... queries) {
+        return insertBatch(Arrays.asList(Objects.requireNonNull(queries, "queries")));
     }
 
     public <T> T transaction(TransactionBody<T> body) {

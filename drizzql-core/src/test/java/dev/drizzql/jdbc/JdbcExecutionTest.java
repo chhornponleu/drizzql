@@ -1,6 +1,7 @@
 package dev.drizzql.jdbc;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -8,6 +9,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 import dev.drizzql.query.Insert;
 import dev.drizzql.query.Bind;
 import dev.drizzql.query.Select;
+import dev.drizzql.query.Update;
 import dev.drizzql.schema.Column;
 import dev.drizzql.schema.ComparableColumn;
 import dev.drizzql.schema.StringColumn;
@@ -90,6 +92,57 @@ final class JdbcExecutionTest {
                 .where(TaskRows.ID.eq(id))
                 .list((row, rowNumber) -> row.get(TaskRows.TITLE))
                 .getFirst());
+    }
+
+    @Test
+    void executesInsertAndUpdateBatchesInInputOrder() {
+        int[] inserted = db.insertBatch(
+                Insert.into(TaskRows.TABLE)
+                        .set(TaskRows.ID, 10L)
+                        .set(TaskRows.TITLE, "first")
+                        .set(TaskRows.STATUS, TaskStatus.ACTIVE)
+                        .set(TaskRows.EXTERNAL_ID, UUID.randomUUID())
+                        .set(TaskRows.CREATED_AT, Instant.EPOCH),
+                Insert.into(TaskRows.TABLE)
+                        .set(TaskRows.ID, 11L)
+                        .set(TaskRows.TITLE, "second")
+                        .set(TaskRows.STATUS, TaskStatus.ACTIVE)
+                        .set(TaskRows.EXTERNAL_ID, UUID.randomUUID())
+                        .set(TaskRows.CREATED_AT, Instant.EPOCH));
+        assertArrayEquals(new int[]{1, 1}, inserted);
+
+        int[] updated = db.transaction(tx -> tx.updateBatch(
+                Update.table(TaskRows.TABLE)
+                        .set(TaskRows.TITLE, "first updated")
+                        .where(TaskRows.ID.eq(10L)),
+                Update.table(TaskRows.TABLE)
+                        .set(TaskRows.STATUS, TaskStatus.DONE)
+                        .where(TaskRows.ID.eq(11L))));
+        assertArrayEquals(new int[]{1, 1}, updated);
+
+        assertEquals(List.of("first updated"), db.select(TaskRows.TABLE)
+                .select(TaskRows.TITLE)
+                .where(TaskRows.ID.eq(10L))
+                .list((row, rowNumber) -> row.get(TaskRows.TITLE)));
+        assertEquals(List.of(TaskStatus.DONE), db.select(TaskRows.TABLE)
+                .select(TaskRows.STATUS)
+                .where(TaskRows.ID.eq(11L))
+                .list((row, rowNumber) -> row.get(TaskRows.STATUS)));
+    }
+
+    @Test
+    void rejectsUnsupportedBatchInsertFeaturesBeforeWriting() {
+        assertThrows(IllegalArgumentException.class, () -> db.insertBatch(
+                Insert.into(TaskRows.TABLE)
+                        .set(TaskRows.TITLE, "not inserted")
+                        .set(TaskRows.STATUS, TaskStatus.ACTIVE)
+                        .set(TaskRows.EXTERNAL_ID, UUID.randomUUID())
+                        .set(TaskRows.CREATED_AT, Instant.EPOCH)
+                        .returning(TaskRows.ID)));
+        assertEquals(0L, db.select(TaskRows.TABLE)
+                .select(TaskRows.ID)
+                .list((row, rowNumber) -> row.get(TaskRows.ID))
+                .size());
     }
 
     @Test

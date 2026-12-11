@@ -48,6 +48,12 @@ final class JdbcTransaction implements Transaction {
     }
 
     @Override
+    public int[] updateBatch(List<Update> queries) {
+        requireActive();
+        return operations.updateBatch(List.copyOf(queries));
+    }
+
+    @Override
     public int delete(Delete query) {
         requireActive();
         return operations.delete(query);
@@ -57,6 +63,12 @@ final class JdbcTransaction implements Transaction {
     public int insert(Insert query) {
         requireActive();
         return operations.insert(query);
+    }
+
+    @Override
+    public int[] insertBatch(List<Insert> queries) {
+        requireActive();
+        return operations.insertBatch(List.copyOf(queries));
     }
 
     @Override

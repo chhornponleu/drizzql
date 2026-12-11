@@ -159,6 +159,29 @@ long id = db.insertGeneratedKey(
 Generated-key retrieval is deliberate; do not combine it with returned
 columns. Dialect support is checked before JDBC is called.
 
+For multiple rows, use JDBC batching. The returned array has one affected-row
+count for each input, in the same order:
+
+```java
+int[] inserted = db.insertBatch(
+        Insert.into(Tasks.TASKS)
+                .set(Tasks.ID, 1L)
+                .set(Tasks.TITLE, "One"),
+        Insert.into(Tasks.TASKS)
+                .set(Tasks.ID, 2L)
+                .set(Tasks.TITLE, "Two"));
+```
+
+The batch renders every statement and rejects returned rows or generated-key
+retrieval before any write. Compatible contiguous SQL shapes share one JDBC
+`addBatch` statement. A shape change flushes in order. A driver that cannot
+report a count may return `Statement.SUCCESS_NO_INFO`. Use an explicit
+transaction when the whole batch must commit or roll back together:
+
+```java
+db.transaction(tx -> tx.insertBatch(inserts));
+```
+
 ## Update and delete
 
 Updates and deletes require an explicit `where(...)` condition:
@@ -189,6 +212,30 @@ int changed = db.update(update);
 
 The same table-first overloads are available on a transaction handle as
 `tx.update(table)` and `tx.delete(table)`.
+
+Different rows can be updated with one prepared-statement batch:
+
+```java
+int[] changed = db.updateBatch(
+        Update.table(Tasks.TASKS)
+                .set(Tasks.TITLE, "One")
+                .where(Tasks.ID.eq(1L)),
+        Update.table(Tasks.TASKS)
+                .set(Tasks.TITLE, "Two")
+                .where(Tasks.ID.eq(2L)));
+```
+
+When every row receives the same values, prefer one typed condition:
+
+```java
+int changed = db.update(Tasks.TASKS)
+        .set(Tasks.STATUS, TaskStatus.DONE)
+        .where(Tasks.ID.in(todoIds));
+```
+
+Like insert batches, update batches reject returned rows and preserve input
+order. Use `db.transaction(...)` for all-or-nothing behavior across all batch
+shapes.
 
 ## Render only
 
