@@ -19,6 +19,7 @@
         <module>drizzql-tests</module>
         <module>drizzql-demo-core</module>
         <module>drizzql-demo-spring</module>
+        <module>drizzql-benchmarks</module>
     </modules>
 
     <properties>
