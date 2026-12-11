@@ -20,7 +20,7 @@ Pass work through the explicit transaction handle:
 db.transaction(tx -> {
     tx.insert(taskInsert);
     tx.update(taskUpdate);
-    return tx.select(taskSelect, Records.mapper(Task.class));
+    return tx.select(taskSelect, Task.class);
 });
 ```
 

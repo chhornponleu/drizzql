@@ -1,7 +1,6 @@
 package dev.drizzql.demo.spring;
 
 import dev.drizzql.jdbc.Drizzql;
-import dev.drizzql.jdbc.Records;
 import dev.drizzql.query.Insert;
 import dev.drizzql.query.Projection;
 import dev.drizzql.query.Select;
@@ -41,7 +40,7 @@ public class ProjectService {
                             .select(projectColumns())
                             .where(Schema.Projects.TENANT_ID.eq(tenantId))
                             .orderBy(Schema.Projects.ID.asc()),
-                    Records.mapper(ProjectGraph.Project.class));
+                    ProjectGraph.Project.class);
             RelatedRows<ProjectGraph.Project, ProjectGraph.Task> tasks = loader.load(
                     PROJECT_TASKS,
                     projects,
@@ -49,7 +48,7 @@ public class ProjectService {
                     Select.from(Schema.Tasks.TABLE)
                             .select(taskColumns())
                             .orderBy(Schema.Tasks.ID.asc()),
-                    Records.mapper(ProjectGraph.Task.class));
+                    ProjectGraph.Task.class);
             List<ProjectGraph.Task> allTasks = tasks.roots().stream()
                     .flatMap(project -> tasks.children(project).stream())
                     .toList();
@@ -59,14 +58,14 @@ public class ProjectService {
                     task -> RowKey.of(task.tenantId(), task.assigneeId()),
                     Select.from(Schema.Users.TABLE)
                             .select(userColumns()),
-                    Records.mapper(ProjectGraph.User.class));
+                    ProjectGraph.User.class);
             RelatedRows<ProjectGraph.Project, ProjectGraph.User> members = loader.load(
                     PROJECT_MEMBERS,
                     projects,
                     project -> RowKey.of(project.tenantId(), project.id()),
                     Select.from(Schema.Users.TABLE)
                             .select(userColumns()),
-                    Records.mapper(ProjectGraph.User.class));
+                    ProjectGraph.User.class);
             return tasks.assemble((project, projectTasks) -> new ProjectGraph.ProjectView(
                     project.tenantId(),
                     project.id(),

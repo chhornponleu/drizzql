@@ -11,7 +11,23 @@ import java.util.List;
 public interface Transaction extends QueryExecutor {
     <T> List<T> select(Select query, RowMapper<T> mapper);
 
+    default <T> List<T> select(Select query, Class<T> rowClass) {
+        return select(query, Records.mapper(rowClass));
+    }
+
     <T> List<T> insertReturning(Insert query, RowMapper<T> mapper);
+
+    default <T> List<T> insertReturning(Insert query, Class<T> rowClass) {
+        return insertReturning(query, Records.mapper(rowClass));
+    }
+
+    default <K> K insertReturning(Insert query, Column<K> returnedColumn) {
+        List<K> rows = insertReturning(query, (row, rowNumber) -> row.get(returnedColumn));
+        if (rows.size() != 1) {
+            throw new DataAccessException("Expected one returned row but received " + rows.size());
+        }
+        return rows.getFirst();
+    }
 
     <K> K insertGeneratedKey(Insert query, Column<K> keyColumn);
 

@@ -2,6 +2,7 @@ package dev.drizzql.relation;
 
 import dev.drizzql.jdbc.Row;
 import dev.drizzql.jdbc.RowMapper;
+import dev.drizzql.jdbc.Records;
 import dev.drizzql.query.Condition;
 import dev.drizzql.query.Join;
 import dev.drizzql.query.Select;
@@ -26,6 +27,10 @@ public final class RelationLoader {
         return executor.select(rootQuery, rootMapper);
     }
 
+    public <R> List<R> loadRoots(Select rootQuery, Class<R> rowClass) {
+        return loadRoots(rootQuery, Records.mapper(rowClass));
+    }
+
     public <R, C> RelatedRows<R, C> load(
             Relationship relationship,
             List<R> roots,
@@ -33,6 +38,15 @@ public final class RelationLoader {
             Select childQuery,
             RowMapper<C> childMapper) {
         return load(relationship, roots, rootKey, childQuery, childMapper, RelationOptions.defaults());
+    }
+
+    public <R, C> RelatedRows<R, C> load(
+            Relationship relationship,
+            List<R> roots,
+            Function<R, RowKey> rootKey,
+            Select childQuery,
+            Class<C> rowClass) {
+        return load(relationship, roots, rootKey, childQuery, rowClass, RelationOptions.defaults());
     }
 
     public <R, C> RelatedRows<R, C> load(
@@ -107,6 +121,16 @@ public final class RelationLoader {
             });
         }
         return new RelatedRows<>(roots, rootKey, childrenByKey, relationship.cardinality());
+    }
+
+    public <R, C> RelatedRows<R, C> load(
+            Relationship relationship,
+            List<R> roots,
+            Function<R, RowKey> rootKey,
+            Select childQuery,
+            Class<C> rowClass,
+            RelationOptions options) {
+        return load(relationship, roots, rootKey, childQuery, Records.mapper(rowClass), options);
     }
 
     private static void validateQueryShape(Relationship relationship, Select query) {

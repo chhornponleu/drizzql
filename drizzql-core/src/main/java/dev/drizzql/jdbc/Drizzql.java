@@ -49,8 +49,24 @@ public class Drizzql implements QueryExecutor {
         return withConnection(operations -> operations.select(query, mapper));
     }
 
+    public <T> List<T> select(Select query, Class<T> rowClass) {
+        return select(query, Records.mapper(rowClass));
+    }
+
     public <T> List<T> insertReturning(Insert query, RowMapper<T> mapper) {
         return withConnection(operations -> operations.insertReturning(query, mapper));
+    }
+
+    public <T> List<T> insertReturning(Insert query, Class<T> rowClass) {
+        return insertReturning(query, Records.mapper(rowClass));
+    }
+
+    public <K> K insertReturning(Insert query, Column<K> returnedColumn) {
+        List<K> rows = insertReturning(query, (row, rowNumber) -> row.get(returnedColumn));
+        if (rows.size() != 1) {
+            throw new DataAccessException("Expected one returned row but received " + rows.size());
+        }
+        return rows.getFirst();
     }
 
     public <K> K insertGeneratedKey(Insert query, Column<K> keyColumn) {

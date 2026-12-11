@@ -39,7 +39,7 @@ List<Project> projects = loader.loadRoots(
                 .where(Projects.TENANT_ID.eq(tenantId))
                 .orderBy(Projects.ID.asc())
                 .limit(50),
-        Records.mapper(Project.class));
+        Project.class);
 ```
 
 ## Load one relationship
@@ -54,7 +54,7 @@ RelatedRows<Project, Task> tasks = loader.load(
         Select.from(Tasks.TABLE)
                 .select(taskColumns())
                 .orderBy(Tasks.ID.asc()),
-        Records.mapper(Task.class));
+        Task.class);
 ```
 
 Drizzql:
@@ -107,7 +107,7 @@ RelatedRows<Project, User> members = loader.load(
         Select.from(Users.TABLE)
                 .select(userColumns())
                 .orderBy(Users.ID.asc()),
-        Records.mapper(User.class));
+        User.class);
 ```
 
 The junction join counts as one batch statement, not a separate owner lookup.

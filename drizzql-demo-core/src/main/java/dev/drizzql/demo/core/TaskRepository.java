@@ -1,7 +1,6 @@
 package dev.drizzql.demo.core;
 
 import dev.drizzql.jdbc.Drizzql;
-import dev.drizzql.jdbc.Records;
 import dev.drizzql.query.Insert;
 import dev.drizzql.query.Select;
 import java.util.Optional;
@@ -18,17 +17,12 @@ public final class TaskRepository {
             throw new IllegalArgumentException("title must not be blank");
         }
         return db.transaction(tx -> {
-            long id = tx.insertGeneratedKey(
+            return tx.insertReturning(
                     Insert.into(Tasks.TASKS)
                             .set(Tasks.TITLE, title)
                             .set(Tasks.STATUS, TaskStatus.OPEN)
-                            .generatedKey(Tasks.ID),
-                    Tasks.ID);
-            return tx.select(
-                    Select.from(Tasks.TASKS)
-                            .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
-                            .where(Tasks.ID.eq(id)),
-                    Records.mapper(Task.class))
+                            .returning(Tasks.ID, Tasks.TITLE, Tasks.STATUS),
+                    Task.class)
                     .getFirst();
         });
     }
@@ -38,7 +32,7 @@ public final class TaskRepository {
                 Select.from(Tasks.TASKS)
                         .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
                         .where(Tasks.ID.eq(id)).limit(1),
-                Records.mapper(Task.class))
+                Task.class)
                 .stream()
                 .findFirst();
     }

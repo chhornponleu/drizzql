@@ -81,7 +81,6 @@ Create a `Drizzql` instance with a `DataSource` and one dialect:
 
 ```java
 import dev.drizzql.jdbc.Drizzql;
-import dev.drizzql.jdbc.Records;
 import dev.drizzql.sql.Dialects;
 
 record Task(long id, String title) {}
@@ -92,7 +91,7 @@ List<Task> tasks = db.select(
         Select.from(Tasks.TASKS)
                 .select(Tasks.ID, Tasks.TITLE)
                 .where(Tasks.TITLE.like("release%")),
-        Records.mapper(Task.class));
+        Task.class);
 ```
 
 Standalone operations borrow and release one connection. A transaction callback
@@ -100,19 +99,29 @@ owns one connection until the callback completes:
 
 ```java
 Task task = db.transaction(tx -> {
-    long id = tx.insertGeneratedKey(
-            Insert.into(Tasks.TASKS)
-                    .set(Tasks.TITLE, "First release")
-                    .generatedKey(Tasks.ID),
-            Tasks.ID);
-
-    return tx.select(
-                    Select.from(Tasks.TASKS)
-                            .select(Tasks.ID, Tasks.TITLE)
-                            .where(Tasks.ID.eq(id)),
-                    Records.mapper(Task.class))
+    return tx.insertReturning(
+                    Insert.into(Tasks.TASKS)
+                            .set(Tasks.TITLE, "First release")
+                            .returning(Tasks.ID, Tasks.TITLE),
+                    Task.class)
             .getFirst();
 });
+```
+
+The `Class<T>` overload is the concise record-mapping form. Drizzql still
+discovers and maps record components internally; Java needs `Task.class` to
+know the result type at runtime. A custom `RowMapper` remains available for
+non-record or specialized mappings.
+
+`RETURNING` is supported for PostgreSQL and SQLite. MySQL 8.4 continues to use
+the separate generated-key operation:
+
+```java
+long id = tx.insertGeneratedKey(
+        Insert.into(Tasks.TASKS)
+                .set(Tasks.TITLE, "First release")
+                .generatedKey(Tasks.ID),
+        Tasks.ID);
 ```
 
 Next: [schema](schema.md), [query data](query-data.md), or

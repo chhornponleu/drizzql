@@ -57,7 +57,8 @@ would be ambiguous.
 
 ## Map records
 
-`Records.mapper(...)` maps result labels to record component names. Column order
+The `Class<T>` select overload maps result labels to record component names.
+Column order
 does not need to match record order:
 
 ```java
@@ -67,8 +68,11 @@ List<TaskRow> rows = db.select(
         Select.from(Tasks.TASKS)
                 .select(Tasks.TITLE)
                 .select(Tasks.ID),
-        Records.mapper(TaskRow.class));
+        TaskRow.class);
 ```
+
+Use `Records.mapper(TaskRow.class)` when a method explicitly accepts only a
+`RowMapper`, or reuse a mapper in a shared helper.
 
 Use aliases when the record component name differs from the column label:
 
@@ -96,8 +100,21 @@ List<TaskRow> created = db.insertReturning(
         Insert.into(Tasks.TASKS)
                 .set(Tasks.TITLE, "Task")
                 .returning(Tasks.ID, Tasks.TITLE),
-        Records.mapper(TaskRow.class));
+        TaskRow.class);
 ```
+
+To return one generated identifier without a follow-up select:
+
+```java
+long id = db.insertReturning(
+        Insert.into(Tasks.TASKS)
+                .set(Tasks.TITLE, "Task")
+                .returning(Tasks.ID),
+        Tasks.ID);
+```
+
+This is the concise `RETURNING` form on PostgreSQL and SQLite. It is rejected
+at render time on MySQL 8.4.
 
 MySQL 8.4 uses the separate single-insert generated-key path:
 

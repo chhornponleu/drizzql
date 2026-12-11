@@ -89,6 +89,49 @@ final class JdbcExecutionTest {
     }
 
     @Test
+    void selectsAndReturnsRowsByRecordClassWithoutExplicitMapper() {
+        UUID externalId = UUID.randomUUID();
+        Instant createdAt = Instant.parse("2026-12-11T08:00:00Z");
+        ReturnedTask inserted = db.transaction(tx -> tx.insertReturning(
+                        Insert.into(TaskRows.TABLE)
+                                .set(TaskRows.TITLE, "returned")
+                                .set(TaskRows.STATUS, TaskStatus.ACTIVE)
+                                .set(TaskRows.EXTERNAL_ID, externalId)
+                                .set(TaskRows.CREATED_AT, createdAt)
+                                .returning(
+                                        TaskRows.TITLE,
+                                        TaskRows.ID,
+                                        TaskRows.STATUS,
+                                        TaskRows.EXTERNAL_ID,
+                                        TaskRows.CREATED_AT),
+                        ReturnedTask.class)
+                .getFirst());
+
+        long scalarId = db.insertReturning(
+                Insert.into(TaskRows.TABLE)
+                        .set(TaskRows.TITLE, "scalar id")
+                        .set(TaskRows.STATUS, TaskStatus.ACTIVE)
+                        .set(TaskRows.EXTERNAL_ID, UUID.randomUUID())
+                        .set(TaskRows.CREATED_AT, Instant.EPOCH)
+                        .returning(TaskRows.ID),
+                TaskRows.ID);
+        List<TaskRead> selected = db.select(
+                Select.from(TaskRows.TABLE)
+                        .select(TaskRows.TITLE)
+                        .select(TaskRows.ID)
+                        .select(TaskRows.STATUS)
+                        .select(TaskRows.EXTERNAL_ID.as("externalId"))
+                        .select(TaskRows.CREATED_AT.as("createdAt"))
+                        .where(TaskRows.ID.eq(inserted.id())),
+                TaskRead.class);
+
+        assertEquals("returned", inserted.title());
+        assertEquals(inserted.id(), selected.getFirst().id());
+        assertEquals(inserted.title(), selected.getFirst().title());
+        assertTrue(scalarId > inserted.id());
+    }
+
+    @Test
     void transactionCommitsAndMakesHandleInvalidAfterCallback() {
         AtomicReference<Transaction> handle = new AtomicReference<>();
 
@@ -203,6 +246,14 @@ final class JdbcExecutionTest {
             TaskStatus status,
             UUID externalId,
             Instant createdAt) {
+    }
+
+    public record ReturnedTask(
+            String title,
+            long id,
+            TaskStatus status,
+            UUID external_id,
+            Instant created_at) {
     }
 
     public record Reordered(long value, String name) {
