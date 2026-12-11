@@ -14,7 +14,7 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
-public final class ProjectService {
+public class ProjectService {
     private static final Relationship PROJECT_TASKS =
             Relationship.oneToMany(Schema.Projects.KEY, Schema.Tasks.PROJECT_KEY);
     private static final Relationship TASK_ASSIGNEE =

@@ -73,7 +73,21 @@ final class JdbcOperations {
                 if (!keys.next()) {
                     throw new DataAccessException("The generated-key INSERT returned no key");
                 }
-                return codecs.read(keys, 1, keyColumn.javaType(), keyColumn.sqlType(), dialect);
+                int keyIndex = 1;
+                java.sql.ResultSetMetaData metadata = keys.getMetaData();
+                boolean matched = false;
+                for (int index = 1; index <= metadata.getColumnCount(); index++) {
+                    if (metadata.getColumnLabel(index).equalsIgnoreCase(keyColumn.name())) {
+                        keyIndex = index;
+                        matched = true;
+                        break;
+                    }
+                }
+                if (!matched && metadata.getColumnCount() != 1) {
+                    throw new DataAccessException("Generated-key result did not contain column "
+                            + keyColumn.name());
+                }
+                return codecs.read(keys, keyIndex, keyColumn.javaType(), keyColumn.sqlType(), dialect);
             }
         } catch (SQLException exception) {
             throw new DataAccessException("INSERT generated-key operation failed: " + rendered.sql(), exception);

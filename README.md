@@ -65,6 +65,6 @@ are valid release combinations. See [the compatibility matrix](docs/compatibilit
 ```
 
 The compatibility command requires a running Docker-compatible Testcontainers
-runtime. CI is configured with pinned Java 21, PostgreSQL 17.4, MySQL 8.4.4, and
+runtime. CI is configured with pinned Java 21, PostgreSQL 17.12, MySQL 8.4.13, and
 driver/container versions managed by the parent POM.
 # drizzql

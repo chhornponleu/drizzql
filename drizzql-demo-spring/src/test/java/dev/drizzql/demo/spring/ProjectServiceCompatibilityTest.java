@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import java.util.List;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.WebApplicationType;
@@ -19,10 +20,11 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 @Tag("compatibility")
 @Testcontainers
 @SpringBootTest
+@DisabledIfEnvironmentVariable(named = "DRIZZQL_SPRING_POSTGRES_URL", matches = ".+")
 final class ProjectServiceCompatibilityTest {
     @Container
     static final PostgreSQLContainer<?> POSTGRES =
-            new PostgreSQLContainer<>("postgres:17.4")
+            new PostgreSQLContainer<>("postgres:17.12")
                     .withDatabaseName("drizzql")
                     .withUsername("drizzql")
                     .withPassword("drizzql");
@@ -68,11 +70,10 @@ final class ProjectServiceCompatibilityTest {
         try (ConfigurableApplicationContext restarted = new SpringApplicationBuilder(
                 TaskTrackerSpringApplication.class)
                 .web(WebApplicationType.NONE)
-                .properties(
-                        "spring.datasource.url=" + POSTGRES.getJdbcUrl(),
-                        "spring.datasource.username=" + POSTGRES.getUsername(),
-                        "spring.datasource.password=" + POSTGRES.getPassword())
-                .run()) {
+                .run(
+                        "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
+                        "--spring.datasource.username=" + POSTGRES.getUsername(),
+                        "--spring.datasource.password=" + POSTGRES.getPassword())) {
             ProjectService restartedService = restarted.getBean(ProjectService.class);
             assertEquals("Alice", restartedService.readProjects("alpha")
                     .getFirst().tasks().getFirst().assignee().name());

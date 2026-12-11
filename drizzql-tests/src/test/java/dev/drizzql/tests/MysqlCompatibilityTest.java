@@ -5,16 +5,18 @@ import dev.drizzql.sql.Dialect;
 import dev.drizzql.sql.Dialects;
 import javax.sql.DataSource;
 import org.junit.jupiter.api.TestInstance;
+import org.junit.jupiter.api.condition.DisabledIfEnvironmentVariable;
 import org.testcontainers.containers.MySQLContainer;
 import org.testcontainers.junit.jupiter.Container;
 import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Testcontainers
 @TestInstance(TestInstance.Lifecycle.PER_CLASS)
+@DisabledIfEnvironmentVariable(named = "DRIZZQL_MYSQL_URL", matches = ".+")
 final class MysqlCompatibilityTest extends EngineCompatibilityTck {
     @Container
     static final MySQLContainer<?> MYSQL =
-            new MySQLContainer<>("mysql:8.4.4")
+            new MySQLContainer<>("mysql:8.4.13")
                     .withDatabaseName("drizzql")
                     .withUsername("drizzql")
                     .withPassword("drizzql");
