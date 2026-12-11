@@ -44,11 +44,14 @@ IDs. For each size and run, it performs the following operations in order:
 
 Insert, update, lookup, and delete use transactions of the same maximum size.
 ORM persistence contexts are closed at each transaction boundary. Drizzql uses
-its builders and record mapping; Hibernate and JPA materialize entities and use
-bulk HQL/JPQL mutations by ID for update and delete without first loading an
-entity. JDBC batching and Hibernate's second-level/query caches are disabled.
-The APIs may still prepare, cache, or execute statements differently; this
-measures their full API paths, not identical JDBC code.
+its builders and record mapping, and reuses up to 16 normal and 16
+generated-key prepared statements within each transaction callback. It closes
+those statements before releasing the transaction connection; standalone
+operations do not retain statements. Hibernate and JPA materialize entities
+and use bulk HQL/JPQL mutations by ID for update and delete without first
+loading an entity. JDBC batching and Hibernate's second-level/query caches are
+disabled. The APIs may still prepare, cache, or execute statements
+differently; this measures their full API paths, not identical JDBC code.
 
 The timer includes query building, execution, mapping, per-row correctness checks,
 and transaction begin/commit/connection work. Separate database aggregate checks,

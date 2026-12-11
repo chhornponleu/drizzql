@@ -86,7 +86,8 @@ public final class CodecRegistry {
     @SuppressWarnings("unchecked")
     <T> ColumnReader<T> reader(Class<T> javaType, SqlType sqlType, Dialect dialect) {
         JdbcCodec<T> codec = (JdbcCodec<T>) select(javaType, sqlType, dialect);
-        return new ColumnReader<>(codec, javaType, sqlType, dialect, codec instanceof BasicCodec);
+        int basicType = codec instanceof BasicCodec ? BasicCodec.type(javaType) : -1;
+        return new ColumnReader<>(codec, javaType, sqlType, dialect, basicType);
     }
 
     static final class ColumnReader<T> {
@@ -94,21 +95,26 @@ public final class CodecRegistry {
         private final Class<T> javaType;
         private final SqlType sqlType;
         private final Dialect dialect;
-        private final boolean wasNullSafe;
+        private final int basicType;
 
         private ColumnReader(JdbcCodec<T> codec, Class<T> javaType, SqlType sqlType, Dialect dialect,
-                             boolean wasNullSafe) {
+                             int basicType) {
             this.codec = codec;
             this.javaType = javaType;
             this.sqlType = sqlType;
             this.dialect = dialect;
-            this.wasNullSafe = wasNullSafe;
+            this.basicType = basicType;
         }
 
+        @SuppressWarnings("unchecked")
         T read(ResultSet resultSet, int columnIndex) throws SQLException {
-            if (wasNullSafe) {
-                T value = codec.read(resultSet, columnIndex, javaType, sqlType, dialect);
-                return resultSet.wasNull() ? null : value;
+            if (basicType >= 0) {
+                T value = (T) BasicCodec.read(resultSet, columnIndex, basicType);
+                if (basicType >= BasicCodec.BOOLEAN && basicType <= BasicCodec.DOUBLE
+                        && resultSet.wasNull()) {
+                    return null;
+                }
+                return value;
             }
             if (resultSet.getObject(columnIndex) == null) {
                 return null;
@@ -273,6 +279,17 @@ public final class CodecRegistry {
     }
 
     private static final class BasicCodec implements JdbcCodec<Object> {
+        private static final int STRING = 0;
+        private static final int BOOLEAN = 1;
+        private static final int SHORT = 2;
+        private static final int INTEGER = 3;
+        private static final int LONG = 4;
+        private static final int FLOAT = 5;
+        private static final int DOUBLE = 6;
+        private static final int BYTES = 7;
+        private static final int LOCAL_DATE = 8;
+        private static final int LOCAL_TIME = 9;
+
         @Override
         public boolean supports(Class<?> javaType, SqlType sqlType, Dialect dialect) {
             return javaType == String.class
@@ -304,37 +321,57 @@ public final class CodecRegistry {
                 Class<Object> javaType,
                 SqlType sqlType,
                 Dialect dialect) throws SQLException {
-            if (javaType.equals(String.class)) {
-                return resultSet.getString(columnIndex);
+            return read(resultSet, columnIndex, type(javaType));
+        }
+
+        private static int type(Class<?> javaType) {
+            if (javaType == String.class) {
+                return STRING;
             }
-            if (javaType.equals(Boolean.class)) {
-                return resultSet.getBoolean(columnIndex);
+            if (javaType == Boolean.class) {
+                return BOOLEAN;
             }
-            if (javaType.equals(Short.class)) {
-                return resultSet.getShort(columnIndex);
+            if (javaType == Short.class) {
+                return SHORT;
             }
-            if (javaType.equals(Integer.class)) {
-                return resultSet.getInt(columnIndex);
+            if (javaType == Integer.class) {
+                return INTEGER;
             }
-            if (javaType.equals(Long.class)) {
-                return resultSet.getLong(columnIndex);
+            if (javaType == Long.class) {
+                return LONG;
             }
-            if (javaType.equals(Float.class)) {
-                return resultSet.getFloat(columnIndex);
+            if (javaType == Float.class) {
+                return FLOAT;
             }
-            if (javaType.equals(Double.class)) {
-                return resultSet.getDouble(columnIndex);
+            if (javaType == Double.class) {
+                return DOUBLE;
             }
-            if (javaType.equals(byte[].class)) {
-                return resultSet.getBytes(columnIndex);
+            if (javaType == byte[].class) {
+                return BYTES;
             }
-            if (javaType.equals(LocalDate.class)) {
-                return resultSet.getObject(columnIndex, LocalDate.class);
+            if (javaType == LocalDate.class) {
+                return LOCAL_DATE;
             }
-            if (javaType.equals(LocalTime.class)) {
-                return resultSet.getObject(columnIndex, LocalTime.class);
+            if (javaType == LocalTime.class) {
+                return LOCAL_TIME;
             }
-            throw new SQLException("Unsupported basic value type " + javaType.getTypeName());
+            return -1;
+        }
+
+        private static Object read(ResultSet resultSet, int columnIndex, int type) throws SQLException {
+            return switch (type) {
+                case STRING -> resultSet.getString(columnIndex);
+                case BOOLEAN -> resultSet.getBoolean(columnIndex);
+                case SHORT -> resultSet.getShort(columnIndex);
+                case INTEGER -> resultSet.getInt(columnIndex);
+                case LONG -> resultSet.getLong(columnIndex);
+                case FLOAT -> resultSet.getFloat(columnIndex);
+                case DOUBLE -> resultSet.getDouble(columnIndex);
+                case BYTES -> resultSet.getBytes(columnIndex);
+                case LOCAL_DATE -> resultSet.getObject(columnIndex, LocalDate.class);
+                case LOCAL_TIME -> resultSet.getObject(columnIndex, LocalTime.class);
+                default -> throw new SQLException("Unsupported basic value type " + type);
+            };
         }
     }
 }

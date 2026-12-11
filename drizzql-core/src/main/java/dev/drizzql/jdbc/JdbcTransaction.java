@@ -20,7 +20,7 @@ final class JdbcTransaction implements Transaction {
 
     JdbcTransaction(Connection connection, Dialect dialect, CodecRegistry codecs, QueryLogger queryLogger) {
         this.connection = Objects.requireNonNull(connection, "connection");
-        this.operations = new JdbcOperations(connection, dialect, codecs, queryLogger);
+        this.operations = new JdbcOperations(connection, dialect, codecs, queryLogger, true);
     }
 
     @Override
@@ -93,7 +93,13 @@ final class JdbcTransaction implements Transaction {
             }
             return DrizzqlFailure.rethrow(throwable);
         } finally {
-            nested.close();
+            SQLException closeFailure = nested.close();
+            if (closeFailure != null) {
+                if (failure == null) {
+                    throw new DataAccessException("Cannot close transaction statements", closeFailure);
+                }
+                failure.addSuppressed(closeFailure);
+            }
         }
     }
 
@@ -112,7 +118,8 @@ final class JdbcTransaction implements Transaction {
         }
     }
 
-    void close() {
+    SQLException close() {
         active = false;
+        return operations.close();
     }
 }

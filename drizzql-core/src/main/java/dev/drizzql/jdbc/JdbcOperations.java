@@ -14,20 +14,42 @@ import java.sql.ResultSet;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 final class JdbcOperations {
+    private static final int MAX_CACHED_STATEMENTS = 16;
+
     private final Connection connection;
     private final Dialect dialect;
     private final CodecRegistry codecs;
     private final QueryLogger queryLogger;
+    private final LinkedHashMap<String, PreparedStatement> statements;
+    private final LinkedHashMap<String, PreparedStatement> generatedKeyStatements;
+    private List<dev.drizzql.query.Projection<?>> cachedProjections;
+    private Row.Plan cachedPlan;
+    private String lastSql;
+    private boolean lastGeneratedKeys;
+    private PreparedStatement lastStatement;
 
     JdbcOperations(Connection connection, Dialect dialect, CodecRegistry codecs, QueryLogger queryLogger) {
+        this(connection, dialect, codecs, queryLogger, false);
+    }
+
+    JdbcOperations(
+            Connection connection,
+            Dialect dialect,
+            CodecRegistry codecs,
+            QueryLogger queryLogger,
+            boolean cacheStatements) {
         this.connection = Objects.requireNonNull(connection, "connection");
         this.dialect = Objects.requireNonNull(dialect, "dialect");
         this.codecs = Objects.requireNonNull(codecs, "codecs");
         this.queryLogger = Objects.requireNonNull(queryLogger, "queryLogger");
+        this.statements = cacheStatements ? statementCache() : null;
+        this.generatedKeyStatements = cacheStatements ? statementCache() : null;
     }
 
     Dialect dialect() {
@@ -45,8 +67,8 @@ final class JdbcOperations {
     <T> List<T> select(Select query, RowMapper<T> mapper) {
         RenderedQuery rendered = query.render(dialect);
         return execute(rendered, "SELECT", () -> {
-            try (PreparedStatement statement = prepare(rendered);
-                 ResultSet resultSet = statement.executeQuery()) {
+            try (StatementHandle handle = prepare(rendered);
+                 ResultSet resultSet = handle.statement().executeQuery()) {
                 return map(resultSet, query.projections(), mapper);
             }
         });
@@ -58,8 +80,8 @@ final class JdbcOperations {
             throw new IllegalArgumentException("Insert does not request returned columns");
         }
         return execute(rendered, "INSERT RETURNING", () -> {
-            try (PreparedStatement statement = prepare(rendered);
-                 ResultSet resultSet = statement.executeQuery()) {
+            try (StatementHandle handle = prepare(rendered);
+                 ResultSet resultSet = handle.statement().executeQuery()) {
                 return mapReturned(resultSet, rendered.returnedColumns(), mapper);
             }
         });
@@ -74,7 +96,8 @@ final class JdbcOperations {
             throw new IllegalArgumentException("Generated key request and read column do not match");
         }
         return execute(rendered, "INSERT generated-key operation", () -> {
-            try (PreparedStatement statement = prepare(rendered, true)) {
+            try (StatementHandle handle = prepare(rendered, true)) {
+                PreparedStatement statement = handle.statement();
                 statement.executeUpdate();
                 try (ResultSet keys = statement.getGeneratedKeys()) {
                     if (!keys.next()) {
@@ -126,8 +149,8 @@ final class JdbcOperations {
 
     private int executeUpdate(RenderedQuery rendered, String operation) {
         return execute(rendered, operation, () -> {
-            try (PreparedStatement statement = prepare(rendered)) {
-                return statement.executeUpdate();
+            try (StatementHandle handle = prepare(rendered)) {
+                return handle.statement().executeUpdate();
             }
         });
     }
@@ -170,24 +193,107 @@ final class JdbcOperations {
         T run() throws SQLException;
     }
 
-    private PreparedStatement prepare(RenderedQuery rendered) throws SQLException {
+    private StatementHandle prepare(RenderedQuery rendered) throws SQLException {
         return prepare(rendered, false);
     }
 
-    private PreparedStatement prepare(RenderedQuery rendered, boolean generatedKeys) throws SQLException {
-        PreparedStatement statement = generatedKeys
-                ? connection.prepareStatement(rendered.sql(), Statement.RETURN_GENERATED_KEYS)
-                : connection.prepareStatement(rendered.sql());
+    private StatementHandle prepare(RenderedQuery rendered, boolean generatedKeys) throws SQLException {
+        PreparedStatement statement = preparedStatement(rendered.sql(), generatedKeys);
         boolean success = false;
         try {
+            if (isCached()) {
+                statement.clearParameters();
+            }
             for (int index = 0; index < rendered.binds().size(); index++) {
                 Bind<?> bind = rendered.binds().get(index);
                 codecs.bind(statement, index + 1, bind.value(), bind.javaType(), bind.sqlType(), dialect);
             }
             success = true;
-            return statement;
+            return new StatementHandle(statement, isCached());
         } finally {
-            if (!success) {
+            if (!success && !isCached()) {
+                statement.close();
+            }
+        }
+    }
+
+    private PreparedStatement preparedStatement(String sql, boolean generatedKeys) throws SQLException {
+        if (!isCached()) {
+            return generatedKeys
+                    ? connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
+                    : connection.prepareStatement(sql);
+        }
+        if (lastStatement != null && lastGeneratedKeys == generatedKeys && lastSql.equals(sql)) {
+            return lastStatement;
+        }
+        LinkedHashMap<String, PreparedStatement> cache = generatedKeys
+                ? generatedKeyStatements
+                : statements;
+        PreparedStatement statement = cache.get(sql);
+        if (statement == null) {
+            if (cache.size() >= MAX_CACHED_STATEMENTS) {
+                Map.Entry<String, PreparedStatement> eldest = cache.entrySet().iterator().next();
+                cache.remove(eldest.getKey());
+                if (eldest.getValue() == lastStatement) {
+                    lastStatement = null;
+                    lastSql = null;
+                }
+                eldest.getValue().close();
+            }
+            statement = generatedKeys
+                    ? connection.prepareStatement(sql, Statement.RETURN_GENERATED_KEYS)
+                    : connection.prepareStatement(sql);
+            cache.put(sql, statement);
+        }
+        lastSql = sql;
+        lastGeneratedKeys = generatedKeys;
+        lastStatement = statement;
+        return statement;
+    }
+
+    SQLException close() {
+        SQLException failure = null;
+        if (isCached()) {
+            failure = close(statements, failure);
+            failure = close(generatedKeyStatements, failure);
+            statements.clear();
+            generatedKeyStatements.clear();
+        }
+        lastSql = null;
+        lastStatement = null;
+        cachedProjections = null;
+        cachedPlan = null;
+        return failure;
+    }
+
+    private static SQLException close(
+            LinkedHashMap<String, PreparedStatement> statements, SQLException failure) {
+        for (PreparedStatement statement : statements.values()) {
+            try {
+                statement.close();
+            } catch (SQLException exception) {
+                if (failure == null) {
+                    failure = exception;
+                } else {
+                    failure.addSuppressed(exception);
+                }
+            }
+        }
+        return failure;
+    }
+
+    private boolean isCached() {
+        return statements != null;
+    }
+
+    private static LinkedHashMap<String, PreparedStatement> statementCache() {
+        return new LinkedHashMap<>(MAX_CACHED_STATEMENTS, 0.75f, true);
+    }
+
+    private record StatementHandle(PreparedStatement statement, boolean cached) implements AutoCloseable {
+        @Override
+        public void close() throws SQLException {
+            if (!cached) {
                 statement.close();
             }
         }
@@ -201,9 +307,22 @@ final class JdbcOperations {
         List<T> results = new ArrayList<>();
         int rowNumber = 0;
         Row.Plan plan = null;
+        if (mapper instanceof RecordMapper<?> recordMapper) {
+            @SuppressWarnings("unchecked")
+            RecordMapper<T> typedMapper = (RecordMapper<T>) recordMapper;
+            RecordMapper<T>.Cursor cursor = null;
+            while (resultSet.next()) {
+                if (plan == null) {
+                    plan = plan(resultSet, projections);
+                    cursor = typedMapper.cursor(plan);
+                }
+                results.add(cursor.map(resultSet, rowNumber++));
+            }
+            return results;
+        }
         while (resultSet.next()) {
             if (plan == null) {
-                plan = Row.plan(resultSet, projections, codecs, dialect);
+                plan = plan(resultSet, projections);
             }
             results.add(mapper.map(plan.read(resultSet), rowNumber++));
         }
@@ -218,12 +337,38 @@ final class JdbcOperations {
         List<T> results = new ArrayList<>();
         int rowNumber = 0;
         Row.Plan plan = null;
+        List<dev.drizzql.query.Projection<?>> projections = Row.columnProjections(columns);
+        if (mapper instanceof RecordMapper<?> recordMapper) {
+            @SuppressWarnings("unchecked")
+            RecordMapper<T> typedMapper = (RecordMapper<T>) recordMapper;
+            RecordMapper<T>.Cursor cursor = null;
+            while (resultSet.next()) {
+                if (plan == null) {
+                    plan = plan(resultSet, projections);
+                    cursor = typedMapper.cursor(plan);
+                }
+                results.add(cursor.map(resultSet, rowNumber++));
+            }
+            return results;
+        }
         while (resultSet.next()) {
             if (plan == null) {
-                plan = Row.plan(resultSet, Row.columnProjections(columns), codecs, dialect);
+                plan = plan(resultSet, projections);
             }
             results.add(mapper.map(plan.read(resultSet), rowNumber++));
         }
         return results;
+    }
+
+    private Row.Plan plan(
+            ResultSet resultSet,
+            List<dev.drizzql.query.Projection<?>> projections) throws SQLException {
+        if (cachedPlan != null && cachedProjections.equals(projections)) {
+            return cachedPlan;
+        }
+        Row.Plan plan = Row.plan(resultSet, projections, codecs, dialect);
+        cachedProjections = projections;
+        cachedPlan = plan;
+        return plan;
     }
 }

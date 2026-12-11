@@ -7,18 +7,15 @@ import dev.drizzql.sql.Dialect;
 import dev.drizzql.sql.DialectCapabilities;
 import dev.drizzql.sql.UnsupportedDialectFeatureException;
 import java.util.ArrayList;
-import java.util.Collections;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Objects;
-import java.util.Set;
 
 final class SqlRenderer {
     private final Dialect dialect;
     private final StringBuilder sql = new StringBuilder();
     private final List<Bind<?>> binds = new ArrayList<>();
-    private final Set<Table> boundTables =
-            Collections.newSetFromMap(new IdentityHashMap<>());
+    private Table boundTable;
+    private List<Table> additionalBoundTables;
 
     private SqlRenderer(Dialect dialect) {
         this.dialect = Objects.requireNonNull(dialect, "dialect");
@@ -142,9 +139,18 @@ final class SqlRenderer {
     }
 
     private void bindTable(Table table) {
-        if (!boundTables.add(table)) {
+        Objects.requireNonNull(table, "table");
+        if (boundTable == null) {
+            boundTable = table;
+            return;
+        }
+        if (tableIsBound(table)) {
             throw new IllegalArgumentException("Table " + table.qualifier() + " is bound more than once");
         }
+        if (additionalBoundTables == null) {
+            additionalBoundTables = new ArrayList<>(2);
+        }
+        additionalBoundTables.add(table);
     }
 
     private void appendProjections(List<Projection<?>> projections) {
@@ -296,10 +302,24 @@ final class SqlRenderer {
     }
 
     private void requireColumnTable(Column<?> column) {
-        if (!boundTables.contains(column.table())) {
+        if (!tableIsBound(column.table())) {
             throw new IllegalStateException("Column " + column.table().qualifier() + "." + column.name()
                     + " is bound to an unbound table reference");
         }
+    }
+
+    private boolean tableIsBound(Table table) {
+        if (boundTable == table) {
+            return true;
+        }
+        if (additionalBoundTables != null) {
+            for (Table additional : additionalBoundTables) {
+                if (additional == table) {
+                    return true;
+                }
+            }
+        }
+        return false;
     }
 
     private SqlType sqlTypeFor(Expression<?> expression) {

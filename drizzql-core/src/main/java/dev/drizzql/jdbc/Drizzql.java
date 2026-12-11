@@ -123,25 +123,49 @@ public class Drizzql implements QueryExecutor {
             rollback(connection, throwable);
             return throwFailure(throwable);
         } finally {
-            transaction.close();
+            SQLException transactionCloseFailure = transaction.close();
+            DataAccessException cleanupFailure = null;
+            if (transactionCloseFailure != null) {
+                cleanupFailure = new DataAccessException(
+                        "Cannot close transaction statements", transactionCloseFailure);
+            }
             try {
                 if (priorAutoCommit) {
                     connection.setAutoCommit(true);
                 }
             } catch (SQLException restoreFailure) {
                 if (failure == null) {
-                    throw new DataAccessException("Cannot restore connection state", restoreFailure);
-                }
-                failure.addSuppressed(restoreFailure);
-            } finally {
-                try {
-                    connections.release(connection);
-                } catch (SQLException releaseFailure) {
-                    if (failure == null) {
-                        throw new DataAccessException("Cannot release connection", releaseFailure);
+                    DataAccessException restoreException =
+                            new DataAccessException("Cannot restore connection state", restoreFailure);
+                    if (cleanupFailure == null) {
+                        cleanupFailure = restoreException;
+                    } else {
+                        cleanupFailure.addSuppressed(restoreException);
                     }
+                } else {
+                    failure.addSuppressed(restoreFailure);
+                }
+            }
+            try {
+                connections.release(connection);
+            } catch (SQLException releaseFailure) {
+                if (failure == null) {
+                    DataAccessException releaseException =
+                            new DataAccessException("Cannot release connection", releaseFailure);
+                    if (cleanupFailure == null) {
+                        cleanupFailure = releaseException;
+                    } else {
+                        cleanupFailure.addSuppressed(releaseException);
+                    }
+                } else {
                     failure.addSuppressed(releaseFailure);
                 }
+            }
+            if (cleanupFailure != null && failure == null) {
+                throw cleanupFailure;
+            }
+            if (cleanupFailure != null) {
+                failure.addSuppressed(cleanupFailure);
             }
         }
     }
@@ -150,12 +174,20 @@ public class Drizzql implements QueryExecutor {
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(body, "body");
         JdbcTransaction transaction = new JdbcTransaction(connection, dialect, codecs, queryLogger);
+        Throwable failure = null;
         try {
             return body.inTransaction(transaction);
         } catch (Throwable throwable) {
+            failure = throwable;
             return throwFailure(throwable);
         } finally {
-            transaction.close();
+            SQLException closeFailure = transaction.close();
+            if (closeFailure != null) {
+                if (failure == null) {
+                    throw new DataAccessException("Cannot close transaction statements", closeFailure);
+                }
+                failure.addSuppressed(closeFailure);
+            }
         }
     }
 

@@ -76,9 +76,32 @@ public final class Row {
         Row read(ResultSet resultSet) throws SQLException {
             Object[] values = new Object[readers.length];
             for (int index = 0; index < values.length; index++) {
-                values[index] = readers[index].read(resultSet, index + 1);
+                values[index] = readAt(resultSet, index);
             }
             return new Row(this, values);
+        }
+
+        Object readAt(ResultSet resultSet, int columnIndex) throws SQLException {
+            return readers[columnIndex].read(resultSet, columnIndex + 1);
+        }
+
+        int indexOf(String label) {
+            if (duplicateLabels.contains(label)) {
+                throw new MappingException("Result contains duplicate label '" + label + "'");
+            }
+            Integer index = labelIndexes.get(label);
+            if (index == null) {
+                throw new MappingException("Result does not contain label '" + label + "'");
+            }
+            return index;
+        }
+
+        Set<String> duplicateLabels() {
+            return duplicateLabels;
+        }
+
+        RowShape shape() {
+            return shape;
         }
     }
 
@@ -135,22 +158,19 @@ public final class Row {
     }
 
     int indexOf(String label) {
-        if (plan.duplicateLabels.contains(label)) {
-            throw new MappingException("Result contains duplicate label '" + label + "'");
-        }
-        Integer index = plan.labelIndexes.get(label);
-        if (index == null) {
-            throw new MappingException("Result does not contain label '" + label + "'");
-        }
-        return index;
+        return plan.indexOf(label);
     }
 
     Set<String> duplicateLabels() {
-        return plan.duplicateLabels;
+        return plan.duplicateLabels();
+    }
+
+    Plan plan() {
+        return plan;
     }
 
     RowShape shape() {
-        return plan.shape;
+        return plan.shape();
     }
 
     @SuppressWarnings("unchecked")
