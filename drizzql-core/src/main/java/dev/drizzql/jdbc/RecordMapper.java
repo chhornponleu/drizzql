@@ -16,6 +16,7 @@ final class RecordMapper<T> implements RowMapper<T> {
 
     private final Class<T> recordClass;
     private final ConcurrentMap<Row.RowShape, RecordBinding> bindings = new ConcurrentHashMap<>();
+    private volatile ShapeBinding last;
 
     RecordMapper(Class<T> recordClass) {
         this.recordClass = Objects.requireNonNull(recordClass, "recordClass");
@@ -28,7 +29,15 @@ final class RecordMapper<T> implements RowMapper<T> {
     @Override
     @SuppressWarnings("unchecked")
     public T map(Row row, int rowNumber) {
-        RecordBinding binding = bindings.computeIfAbsent(row.shape(), shape -> bind(row));
+        Row.RowShape rowShape = row.shape();
+        ShapeBinding cached = last;
+        RecordBinding binding;
+        if (cached != null && cached.shape() == rowShape) {
+            binding = cached.binding();
+        } else {
+            binding = bindings.computeIfAbsent(rowShape, shape -> bind(row));
+            last = new ShapeBinding(rowShape, binding);
+        }
         Object[] arguments = new Object[binding.columnIndexes().length];
         for (int componentIndex = 0; componentIndex < arguments.length; componentIndex++) {
             Object value = row.valueAt(binding.columnIndexes()[componentIndex]);
@@ -40,7 +49,7 @@ final class RecordMapper<T> implements RowMapper<T> {
             arguments[componentIndex] = value;
         }
         try {
-            return (T) binding.constructor().invokeWithArguments(arguments);
+            return (T) (Object) binding.constructor().invokeExact(arguments);
         } catch (RuntimeException | Error exception) {
             throw exception;
         } catch (Throwable exception) {
@@ -72,6 +81,9 @@ final class RecordMapper<T> implements RowMapper<T> {
                 indexes);
     }
 
+    private record ShapeBinding(Row.RowShape shape, RecordBinding binding) {
+    }
+
     private record RecordBinding(
             MethodHandle constructor,
             Class<?>[] componentTypes,
@@ -96,7 +108,9 @@ final class RecordMapper<T> implements RowMapper<T> {
                 MethodHandles.Lookup lookup = MethodHandles.privateLookupIn(
                         recordClass, MethodHandles.lookup());
                 MethodHandle constructor = lookup.findConstructor(
-                        recordClass, MethodType.methodType(void.class, componentTypes));
+                                recordClass, MethodType.methodType(void.class, componentTypes))
+                        .asSpreader(Object[].class, componentTypes.length)
+                        .asType(MethodType.methodType(Object.class, Object[].class));
                 return new RecordMetadata(components, componentTypes, componentNames, constructor);
             } catch (IllegalAccessException | NoSuchMethodException exception) {
                 throw new MappingException("Cannot find canonical record constructor for "

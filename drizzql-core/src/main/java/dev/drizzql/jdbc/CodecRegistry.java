@@ -83,6 +83,40 @@ public final class CodecRegistry {
         return codec.read(resultSet, columnIndex, javaType, sqlType, dialect);
     }
 
+    @SuppressWarnings("unchecked")
+    <T> ColumnReader<T> reader(Class<T> javaType, SqlType sqlType, Dialect dialect) {
+        JdbcCodec<T> codec = (JdbcCodec<T>) select(javaType, sqlType, dialect);
+        return new ColumnReader<>(codec, javaType, sqlType, dialect, codec instanceof BasicCodec);
+    }
+
+    static final class ColumnReader<T> {
+        private final JdbcCodec<T> codec;
+        private final Class<T> javaType;
+        private final SqlType sqlType;
+        private final Dialect dialect;
+        private final boolean wasNullSafe;
+
+        private ColumnReader(JdbcCodec<T> codec, Class<T> javaType, SqlType sqlType, Dialect dialect,
+                             boolean wasNullSafe) {
+            this.codec = codec;
+            this.javaType = javaType;
+            this.sqlType = sqlType;
+            this.dialect = dialect;
+            this.wasNullSafe = wasNullSafe;
+        }
+
+        T read(ResultSet resultSet, int columnIndex) throws SQLException {
+            if (wasNullSafe) {
+                T value = codec.read(resultSet, columnIndex, javaType, sqlType, dialect);
+                return resultSet.wasNull() ? null : value;
+            }
+            if (resultSet.getObject(columnIndex) == null) {
+                return null;
+            }
+            return codec.read(resultSet, columnIndex, javaType, sqlType, dialect);
+        }
+    }
+
     private JdbcCodec<?> select(Class<?> javaType, SqlType sqlType, Dialect dialect) {
         CodecKey key = new CodecKey(javaType, sqlType, dialect.id());
         return selected.computeIfAbsent(key, ignored -> codecs.stream()

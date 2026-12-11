@@ -200,9 +200,12 @@ final class JdbcOperations {
         Objects.requireNonNull(mapper, "mapper");
         List<T> results = new ArrayList<>();
         int rowNumber = 0;
+        Row.Plan plan = null;
         while (resultSet.next()) {
-            Row row = Row.read(resultSet, projections, codecs, dialect);
-            results.add(mapper.map(row, rowNumber++));
+            if (plan == null) {
+                plan = Row.plan(resultSet, projections, codecs, dialect);
+            }
+            results.add(mapper.map(plan.read(resultSet), rowNumber++));
         }
         return results;
     }
@@ -214,9 +217,12 @@ final class JdbcOperations {
         Objects.requireNonNull(mapper, "mapper");
         List<T> results = new ArrayList<>();
         int rowNumber = 0;
+        Row.Plan plan = null;
         while (resultSet.next()) {
-            Row row = Row.readColumns(resultSet, columns, codecs, dialect);
-            results.add(mapper.map(row, rowNumber++));
+            if (plan == null) {
+                plan = Row.plan(resultSet, Row.columnProjections(columns), codecs, dialect);
+            }
+            results.add(mapper.map(plan.read(resultSet), rowNumber++));
         }
         return results;
     }
