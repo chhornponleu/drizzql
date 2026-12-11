@@ -1,3 +1,9 @@
+---
+layout: default
+title: Database connections
+permalink: /usage/database-connections/
+---
+
 # Database connections
 
 ## Standalone

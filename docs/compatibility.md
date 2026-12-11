@@ -1,3 +1,9 @@
+---
+layout: default
+title: Compatibility
+permalink: /compatibility/
+---
+
 # Compatibility matrix
 
 | Engine | Pinned engine | JDBC driver | Default suite | Compatibility gate |

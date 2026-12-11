@@ -14,6 +14,10 @@ Start with the [usage guide](docs/usage/README.md):
 - [Query data](docs/usage/query-data.md)
 - [Migration](docs/usage/migration.md)
 
+The `docs/` directory is also configured as a GitHub Pages source. In the
+repository Pages settings, deploy from the default branch and the `/docs`
+folder.
+
 ## Build
 
 ```bash

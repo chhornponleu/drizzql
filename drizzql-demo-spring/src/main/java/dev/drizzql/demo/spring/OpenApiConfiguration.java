@@ -15,8 +15,7 @@ public class OpenApiConfiguration {
                 .info(new Info()
                         .title("Drizzql Spring Demo API")
                         .version("0.1.0")
-                        .description("Tenant-scoped project, task, assignee, and membership reads "
-                                + "powered by Drizzql."));
+                        .description("Tenant-free todo and note CRUD powered by Drizzql."));
     }
 
     @Bean

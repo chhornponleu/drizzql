@@ -1,11 +1,18 @@
+---
+layout: default
+title: Relations
+permalink: /usage/relations/
+---
+
 # Relations
 
 Declare typed relations alongside your schema, then request them with `with`.
 Loading is batched, not one query per parent. See the runnable
-[Spring demo schema](../../drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/Schema.java)
-and [project service](../../drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/ProjectService.java).
+[Spring demo schema](https://github.com/chhornponleu/drizzql/blob/main/drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/Schema.java)
+and
+[project service](https://github.com/chhornponleu/drizzql/blob/main/drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/ProjectService.java).
 For a smaller tenant-free example, see
-[todo service](../../drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/TodoService.java):
+[todo service](https://github.com/chhornponleu/drizzql/blob/main/drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/TodoService.java):
 it loads todo notes with `.with(Schema.Todos.NOTES)`.
 
 ## Declare relationships

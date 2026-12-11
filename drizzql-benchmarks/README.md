@@ -31,6 +31,15 @@ derived average microseconds **per row**, and rows per second. A list is one
 query returning all rows, not one query per row; the per-row number is not
 request latency or a percentile.
 
+Add `--resources` to include process CPU and peak JVM-managed memory columns.
+CPU uses one logical processor as 100%, so multithreaded work can exceed 100%.
+Peak JVM memory is the additional space above the operation's starting usage,
+computed from the heap and non-heap memory pool peaks; it excludes native
+SQLite/driver allocations.
+These workloads do not use a GPU, so that column is explicitly `N/A`.
+The resource option is opt-in so its management calls do not affect the
+default timing comparison.
+
 ## Workload
 
 Each API starts from the same `todos(id, title, completed)` schema and assigned

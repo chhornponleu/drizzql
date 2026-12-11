@@ -1,3 +1,9 @@
+---
+layout: default
+title: Migration
+permalink: /usage/migration/
+---
+
 # Migration
 
 Drizzql's migration tooling lives in `drizzql-kit`. It generates reviewable

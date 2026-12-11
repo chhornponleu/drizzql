@@ -1,3 +1,9 @@
+---
+layout: default
+title: Schema
+permalink: /usage/schema/
+---
+
 # Schema
 
 Schema declarations are ordinary Java classes. Drizzql uses their generic

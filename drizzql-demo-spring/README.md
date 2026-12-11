@@ -1,15 +1,15 @@
 # Spring demo
 
-The Spring demo uses the starter's Spring-managed `Drizzql` bean and the same
-tenant/project/task domain as the standalone demo. By default it starts with a
-persistent SQLite database, so it can be launched directly from an IDE:
+The Spring demo uses the starter's Spring-managed `Drizzql` bean to serve a
+tenant-free todo and note API. By default it starts with a persistent SQLite
+database, so it can be launched directly from an IDE:
 
 ```bash
 ../mvnw spring-boot:run
 ```
 
-Flyway creates `drizzql-demo-spring.sqlite` and seeds two tenants with identical
-local IDs. To use PostgreSQL instead, activate the `postgresql` profile:
+Flyway creates `drizzql-demo-spring.sqlite`. To use PostgreSQL instead,
+activate the `postgresql` profile:
 
 ```bash
 export DRIZZQL_DATABASE_URL=jdbc:postgresql://localhost:5432/drizzql
@@ -18,22 +18,7 @@ export DRIZZQL_DATABASE_PASSWORD=drizzql
 ../mvnw spring-boot:run -Dspring-boot.run.profiles=postgresql
 ```
 
-Flyway applies and seeds two tenants with identical local IDs. Read either
-tenant's graph:
-
-```bash
-curl http://localhost:8080/tenants/alpha/projects
-curl http://localhost:8080/tenants/beta/projects
-```
-
-The nested read uses one root SELECT and one batched SELECT per requested
-relationship inside the Spring transaction. Its schema-owned descriptors live
-in [`Schema.java`](src/main/java/dev/drizzql/demo/spring/Schema.java), and the
-chained query and DTO assembly are in
-[`ProjectService.java`](src/main/java/dev/drizzql/demo/spring/ProjectService.java).
-
-The demo also includes a tenant-free todo resource. Both `/todos` and `/todo`
-are accepted:
+Both `/todos` and `/todo` are accepted:
 
 ```bash
 curl http://localhost:8080/todos

@@ -1,3 +1,9 @@
+---
+layout: default
+title: Get started
+permalink: /usage/get-started/
+---
+
 # Get started
 
 ## Requirements

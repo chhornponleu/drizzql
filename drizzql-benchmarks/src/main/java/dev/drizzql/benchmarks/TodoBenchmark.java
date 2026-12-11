@@ -1,7 +1,12 @@
 package dev.drizzql.benchmarks;
 
+import com.sun.management.OperatingSystemMXBean;
 import java.io.InputStream;
 import java.io.PrintStream;
+import java.lang.management.ManagementFactory;
+import java.lang.management.MemoryPoolMXBean;
+import java.lang.management.MemoryType;
+import java.lang.management.MemoryUsage;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.sql.Connection;
@@ -36,22 +41,40 @@ public final class TodoBenchmark {
                 org.sqlite.SQLiteJDBCLoader.getVersion(), hibernateVersion(),
                 options.batchSize(), options.warmup(), options.runs());
         out.println("JPA uses Hibernate as its provider; MyBatis and JdbcTemplate run hand-written SQL. Times include row checks and transaction boundaries.");
+        if (options.resources()) {
+            out.println("Resource metrics: process CPU uses one core as 100%; peak +JVM RAM is the increase above operation start and excludes native allocations; GPU usage is N/A.");
+        }
         if (options.warmup() > 0) {
             for (Engine engine : Engine.values()) {
-                scenario(engine, options.warmup(), options.batchSize(), temporaryParent, ignored -> { });
+                scenario(engine, options.warmup(), options.batchSize(), false, temporaryParent, ignored -> { });
             }
         }
-        out.printf("%-20s %3s %10s %-10s %11s %12s %15s%n",
-                "Implementation", "Run", "Rows", "Operation", "Seconds", "us/row", "rows/s");
+        if (options.resources()) {
+            out.printf("%-20s %3s %10s %-10s %11s %12s %15s %8s %13s %4s%n",
+                    "Implementation", "Run", "Rows", "Operation", "Seconds", "us/row",
+                    "rows/s", "CPU %", "Peak +JVM MiB", "GPU");
+        } else {
+            out.printf("%-20s %3s %10s %-10s %11s %12s %15s%n",
+                    "Implementation", "Run", "Rows", "Operation", "Seconds", "us/row", "rows/s");
+        }
         for (int run = 1; run <= options.runs(); run++) {
             for (int size : options.sizes()) {
                 for (Engine engine : Engine.values()) {
                     int runNumber = run;
-                    scenario(engine, size, options.batchSize(), temporaryParent, result -> {
+                    scenario(engine, size, options.batchSize(), options.resources(), temporaryParent, result -> {
                         double seconds = result.nanos() / 1_000_000_000.0;
-                        out.printf(Locale.ROOT, "%-20s %3d %,10d %-10s %,11.3f %,12.2f %,15.0f%n",
-                                engine.label, runNumber, size, result.operation(), seconds,
-                                result.nanos() / 1000.0 / size, size / seconds);
+                        if (options.resources()) {
+                            out.printf(Locale.ROOT,
+                                    "%-20s %3d %,10d %-10s %,11.3f %,12.2f %,15.0f %,8.1f %,13.1f %4s%n",
+                                    engine.label, runNumber, size, result.operation(), seconds,
+                                    result.nanos() / 1000.0 / size, size / seconds,
+                                    result.cpuPercent(), result.peakAdditionalJvmBytes() / 1048576.0, "N/A");
+                        } else {
+                            out.printf(Locale.ROOT,
+                                    "%-20s %3d %,10d %-10s %,11.3f %,12.2f %,15.0f%n",
+                                    engine.label, runNumber, size, result.operation(), seconds,
+                                    result.nanos() / 1000.0 / size, size / seconds);
+                        }
                         out.flush();
                     });
                 }
@@ -74,7 +97,7 @@ public final class TodoBenchmark {
         return version;
     }
 
-    private static void scenario(Engine engine, int rows, int batchSize, Path parent,
+    private static void scenario(Engine engine, int rows, int batchSize, boolean resources, Path parent,
                                  Consumer<Result> result) throws Exception {
         Path directory = Files.createTempDirectory(parent, "drizzql-benchmark-");
         Path database = directory.resolve("todos.sqlite");
@@ -88,15 +111,15 @@ public final class TodoBenchmark {
                 statement.execute("CREATE TABLE todos (id INTEGER PRIMARY KEY, title TEXT NOT NULL, completed INTEGER NOT NULL)");
             }
             try (TodoWorkload workload = engine.create(dataSource)) {
-                Result insert = timed("insert", () -> workload.insert(rows, batchSize));
+                Result insert = timed("insert", resources, () -> workload.insert(rows, batchSize));
                 verify(dataSource, rows, 0);
                 result.accept(insert);
-                Result update = timed("update", () -> workload.update(rows, batchSize));
+                Result update = timed("update", resources, () -> workload.update(rows, batchSize));
                 verify(dataSource, rows, rows);
                 result.accept(update);
-                result.accept(timed("list", () -> workload.list(rows)));
-                result.accept(timed("find", () -> workload.find(rows, batchSize)));
-                Result delete = timed("delete", () -> workload.delete(rows, batchSize));
+                result.accept(timed("list", resources, () -> workload.list(rows)));
+                result.accept(timed("find", resources, () -> workload.find(rows, batchSize)));
+                Result delete = timed("delete", resources, () -> workload.delete(rows, batchSize));
                 verify(dataSource, 0, 0);
                 result.accept(delete);
             }
@@ -109,10 +132,19 @@ public final class TodoBenchmark {
         }
     }
 
-    private static Result timed(String operation, Runnable action) {
+    private static Result timed(String operation, boolean resources, Runnable action) {
+        ResourceMeasurement measurement = resources ? ResourceMeasurement.start() : null;
         long start = System.nanoTime();
         action.run();
-        return new Result(operation, System.nanoTime() - start);
+        long nanos = System.nanoTime() - start;
+        if (measurement == null) {
+            return new Result(operation, nanos, 0, 0);
+        }
+        return new Result(
+                operation,
+                nanos,
+                measurement.cpuPercent(nanos),
+                measurement.peakAdditionalJvmBytes());
     }
 
     private static void verify(SQLiteDataSource dataSource, int rows, int completed) throws SQLException {
@@ -149,10 +181,10 @@ public final class TodoBenchmark {
         abstract TodoWorkload create(SQLiteDataSource dataSource);
     }
 
-    record Result(String operation, long nanos) {
+    record Result(String operation, long nanos, double cpuPercent, long peakAdditionalJvmBytes) {
     }
 
-    record Options(List<Integer> sizes, int batchSize, int warmup, int runs) {
+    record Options(List<Integer> sizes, int batchSize, int warmup, int runs, boolean resources) {
         Options {
             sizes = List.copyOf(sizes);
             if (sizes.isEmpty() || sizes.stream().anyMatch(size -> size <= 0)
@@ -161,15 +193,25 @@ public final class TodoBenchmark {
             }
         }
 
+        Options(List<Integer> sizes, int batchSize, int warmup, int runs) {
+            this(sizes, batchSize, warmup, runs, false);
+        }
+
         static Options parse(String[] args) {
             List<Integer> sizes = List.of(100_000, 500_000, 1_000_000);
             int batchSize = 1_000;
             int warmup = 1_000;
             int runs = 1;
+            boolean resources = false;
             for (String arg : args) {
+                if (arg.equals("--resources")) {
+                    resources = true;
+                    continue;
+                }
                 String[] parts = arg.split("=", 2);
                 if (parts.length != 2 || parts[1].isBlank()) {
-                    throw new IllegalArgumentException("Expected --sizes=N,N, --batch-size=N, --warmup=N or --runs=N: " + arg);
+                    throw new IllegalArgumentException(
+                            "Expected --sizes=N,N, --batch-size=N, --warmup=N, --runs=N or --resources: " + arg);
                 }
                 switch (parts[0]) {
                     case "--sizes" -> {
@@ -184,7 +226,72 @@ public final class TodoBenchmark {
                     default -> throw new IllegalArgumentException("Unknown option: " + parts[0]);
                 }
             }
-            return new Options(sizes, batchSize, warmup, runs);
+            return new Options(sizes, batchSize, warmup, runs, resources);
+        }
+    }
+
+    private static final class ResourceMeasurement {
+        private static final OperatingSystemMXBean OPERATING_SYSTEM =
+                operatingSystem();
+        private static final List<MemoryPoolMXBean> MEMORY_POOLS =
+                List.copyOf(ManagementFactory.getMemoryPoolMXBeans());
+
+        private final long cpuStartNanos;
+        private final long baselineJvmBytes;
+
+        private ResourceMeasurement(long cpuStartNanos, long baselineJvmBytes) {
+            this.cpuStartNanos = cpuStartNanos;
+            this.baselineJvmBytes = baselineJvmBytes;
+        }
+
+        private static OperatingSystemMXBean operatingSystem() {
+            var operatingSystem = ManagementFactory.getOperatingSystemMXBean();
+            if (operatingSystem instanceof OperatingSystemMXBean supported) {
+                return supported;
+            }
+            throw new IllegalStateException(
+                    "The current JVM cannot report process CPU time; resource metrics require a compatible JDK");
+        }
+
+        static ResourceMeasurement start() {
+            for (MemoryPoolMXBean pool : MEMORY_POOLS) {
+                pool.resetPeakUsage();
+            }
+            long baselineJvmBytes = currentJvmBytes();
+            long cpuTime = OPERATING_SYSTEM.getProcessCpuTime();
+            if (cpuTime < 0) {
+                throw new IllegalStateException("The current JVM cannot report process CPU time");
+            }
+            return new ResourceMeasurement(cpuTime, baselineJvmBytes);
+        }
+
+        double cpuPercent(long elapsedNanos) {
+            long cpuElapsed = OPERATING_SYSTEM.getProcessCpuTime() - cpuStartNanos;
+            return cpuElapsed * 100.0 / Math.max(1, elapsedNanos);
+        }
+
+        long peakAdditionalJvmBytes() {
+            long bytes = 0;
+            for (MemoryPoolMXBean pool : MEMORY_POOLS) {
+                if (pool.getType() == MemoryType.HEAP || pool.getType() == MemoryType.NON_HEAP) {
+                    MemoryUsage peak = pool.getPeakUsage();
+                    if (peak != null && peak.getUsed() > 0) {
+                        bytes = Math.addExact(bytes, peak.getUsed());
+                    }
+                }
+            }
+            return Math.max(0, bytes - baselineJvmBytes);
+        }
+
+        private static long currentJvmBytes() {
+            long bytes = 0;
+            for (MemoryPoolMXBean pool : MEMORY_POOLS) {
+                MemoryUsage usage = pool.getUsage();
+                if (usage != null && usage.getUsed() > 0) {
+                    bytes = Math.addExact(bytes, usage.getUsed());
+                }
+            }
+            return bytes;
         }
     }
 }

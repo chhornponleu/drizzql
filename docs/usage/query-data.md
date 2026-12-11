@@ -1,3 +1,9 @@
+---
+layout: default
+title: Query data
+permalink: /usage/query-data/
+---
+
 # Query data
 
 Drizzql builders are immutable: each method returns the next builder state.

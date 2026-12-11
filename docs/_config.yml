@@ -1,0 +1,22 @@
+title: Drizzql
+description: Typed schema declarations, SQL building, JDBC execution, and batched relation loading for Java 21.
+url: https://chhornponleu.github.io
+baseurl: /drizzql
+repository: chhornponleu/drizzql
+
+theme: minima
+permalink: pretty
+
+plugins:
+  - jekyll-relative-links
+  - jekyll-seo-tag
+
+relative_links:
+  enabled: true
+  collections: true
+
+header_pages:
+  - index.md
+  - usage/README.md
+  - benchmarks.md
+  - compatibility.md

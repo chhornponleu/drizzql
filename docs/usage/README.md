@@ -1,3 +1,9 @@
+---
+layout: default
+title: Usage guide
+permalink: /usage/
+---
+
 # Drizzql usage guide
 
 Drizzql is a Java 21 library for typed schema declarations, SQL rendering,
@@ -18,6 +24,8 @@ JDBC execution, record mapping, and explicit relationship loading.
 - [Migration](migration.md): generation, review items, Flyway application, and
   read-only drift checks.
 
-The [standalone demo](../../drizzql-demo-core) and
-[Spring demo](../../drizzql-demo-spring) are complete consumers of the public
-API.
+The
+[standalone demo](https://github.com/chhornponleu/drizzql/tree/main/drizzql-demo-core)
+and
+[Spring demo](https://github.com/chhornponleu/drizzql/tree/main/drizzql-demo-spring)
+are complete consumers of the public API.

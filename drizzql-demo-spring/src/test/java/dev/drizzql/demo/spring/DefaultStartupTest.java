@@ -44,25 +44,21 @@ final class DefaultStartupTest {
         registry.add("spring.datasource.url", () -> "jdbc:sqlite:" + DATABASE);
     }
 
-    private final ProjectService service;
     private final TodoService todos;
     private final MockMvc mvc;
     private final JdbcTemplate jdbc;
 
     @Autowired
-    DefaultStartupTest(ProjectService service, TodoService todos, MockMvc mvc, JdbcTemplate jdbc) {
-        this.service = service;
+    DefaultStartupTest(TodoService todos, MockMvc mvc, JdbcTemplate jdbc) {
         this.todos = todos;
         this.mvc = mvc;
         this.jdbc = jdbc;
     }
 
     @Test
-    void startsWithSqliteAndServesTheSeededGraph() {
-        assertEquals("Alice", service.readProjects("alpha")
-                .getFirst().tasks().getFirst().assignee().name());
-        assertEquals("Bob", service.readProjects("beta")
-                .getFirst().tasks().getFirst().assignee().name());
+    void startsWithSqliteAndServesTodos() throws Exception {
+        mvc.perform(get("/todos"))
+                .andExpect(status().isOk());
     }
 
     @Test
@@ -70,9 +66,8 @@ final class DefaultStartupTest {
         mvc.perform(get("/v3/api-docs"))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.info.title").value("Drizzql Spring Demo API"))
-                .andExpect(jsonPath("$.paths['/tenants/{tenantId}/projects']").exists())
-                .andExpect(jsonPath("$.paths['/tenants/{tenantId}/tasks'].post.summary")
-                        .value("Create a task"))
+                .andExpect(jsonPath("$.paths['/tenants/{tenantId}/projects']").doesNotExist())
+                .andExpect(jsonPath("$.paths['/tenants/{tenantId}/tasks']").doesNotExist())
                 .andExpect(jsonPath("$.paths['/todos'].post.summary").value("Create a todo"))
                 .andExpect(jsonPath("$.paths['/todos/{todoId}'].get.summary").value("Read a todo"))
                 .andExpect(jsonPath("$.paths['/todos/{todoId}/notes'].post.summary")
