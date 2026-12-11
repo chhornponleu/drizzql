@@ -5,6 +5,10 @@ import dev.drizzql.schema.ComparableColumn;
 import dev.drizzql.schema.Key;
 import dev.drizzql.schema.StringColumn;
 import dev.drizzql.schema.Table;
+import dev.drizzql.query.Projection;
+import dev.drizzql.query.Select;
+import dev.drizzql.relation.Relation;
+import dev.drizzql.relation.Relationship;
 
 public final class Schema {
     private Schema() {
@@ -16,6 +20,17 @@ public final class Schema {
         public static final ComparableColumn<Long> ID = TABLE.id;
         public static final StringColumn NAME = TABLE.name;
         public static final Key KEY = Key.of(TENANT_ID, ID);
+        public static final Relation<ProjectGraph.Project, ProjectGraph.Task> TASKS = Relation.of(
+                () -> Relationship.oneToMany(KEY, Tasks.PROJECT_KEY),
+                () -> Select.from(Tasks.TABLE)
+                        .select(Tasks.TENANT_ID.as("tenantId"), Projection.of(Tasks.ID),
+                                Tasks.PROJECT_ID.as("projectId"), Tasks.ASSIGNEE_ID.as("assigneeId"),
+                                Projection.of(Tasks.TITLE))
+                        .orderBy(Tasks.ID.asc()),
+                ProjectGraph.Task.class);
+        public static final Relation<ProjectGraph.Project, ProjectGraph.User> MEMBERS = Relation.of(
+                () -> Relationship.manyToMany(KEY, ProjectMembers.PROJECT_KEY, ProjectMembers.USER_KEY, Users.KEY),
+                ProjectGraph.User.class);
 
         private final StringColumn tenantId;
         private final ComparableColumn<Long> id;
@@ -58,6 +73,9 @@ public final class Schema {
         public static final Key KEY = Key.of(TENANT_ID, ID);
         public static final Key PROJECT_KEY = Key.of(TENANT_ID, PROJECT_ID);
         public static final Key ASSIGNEE_KEY = Key.of(TENANT_ID, ASSIGNEE_ID);
+        public static final Relation<ProjectGraph.Task, ProjectGraph.User> ASSIGNEE = Relation.of(
+                () -> Relationship.manyToOne(ASSIGNEE_KEY, Users.KEY),
+                ProjectGraph.User.class);
 
         private final StringColumn tenantId;
         private final ComparableColumn<Long> id;
@@ -100,6 +118,14 @@ public final class Schema {
         public static final ComparableColumn<Long> ID = TABLE.id;
         public static final StringColumn TITLE = TABLE.title;
         public static final Column<Boolean> COMPLETED = TABLE.completed;
+        public static final Key KEY = Key.of(ID);
+        public static final Relation<TodoRow, TodoNote> NOTES = Relation.of(
+                () -> Relationship.oneToMany(KEY, TodoNotes.TODO_KEY),
+                () -> Select.from(TodoNotes.TABLE)
+                        .select(Projection.of(TodoNotes.ID), TodoNotes.TODO_ID.as("todoId"),
+                                Projection.of(TodoNotes.BODY))
+                        .orderBy(TodoNotes.ID.asc()),
+                TodoNote.class);
 
         private final ComparableColumn<Long> id;
         private final StringColumn title;
@@ -110,6 +136,25 @@ public final class Schema {
             id = bigintColumn("id", false);
             title = varcharColumn("title", false);
             completed = booleanColumn("completed", false);
+        }
+    }
+
+    public static final class TodoNotes extends Table {
+        public static final TodoNotes TABLE = new TodoNotes();
+        public static final ComparableColumn<Long> ID = TABLE.id;
+        public static final ComparableColumn<Long> TODO_ID = TABLE.todoId;
+        public static final StringColumn BODY = TABLE.body;
+        public static final Key TODO_KEY = Key.of(TODO_ID);
+
+        private final ComparableColumn<Long> id;
+        private final ComparableColumn<Long> todoId;
+        private final StringColumn body;
+
+        private TodoNotes() {
+            super("todo_notes");
+            id = bigintColumn("id", false);
+            todoId = bigintColumn("todo_id", false);
+            body = varcharColumn("body", false);
         }
     }
 }

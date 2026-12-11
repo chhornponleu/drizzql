@@ -12,6 +12,50 @@ Each top-level `select`, `insert`, `update`, or `delete` borrows one connection
 and releases it after statements, result sets, and mapping finish. SQL and
 mapper failures are not converted into leaked resources.
 
+## Query logging
+
+Logging is disabled by default. Supply a `QueryLogger` to opt in:
+
+```java
+QueryLogger queryLogger = (sql, binds) -> log.info("SQL: {}", sql);
+Drizzql db = new Drizzql(dataSource, Dialects.SQLITE, queryLogger);
+```
+
+For timing and outcome, use a completion callback instead:
+
+```java
+QueryLogger queryLogger = QueryLogger.onCompletion(metrics ->
+        log.info("SQL: {} [duration={} ms, success={}]",
+                metrics.sql(), metrics.elapsedNanos() / 1_000_000.0, metrics.success()));
+```
+
+Elapsed time uses a monotonic clock and includes statement preparation,
+binding, execution, result fetching, mapping, and statement/result-set closing.
+It excludes rendering, connection acquisition, transaction commit or rollback,
+and logger callbacks. Success means that operation completed without an error,
+not that the surrounding transaction committed.
+
+The original callback runs synchronously before JDBC preparation; it still
+reports attempts only. Override `QueryLogger.completed(QueryMetrics)` to receive
+both callbacks. Completion is reported for successful and failed operations,
+including relation batches and nested transactions. Rendering failures, a
+failed pre-query callback, and SQL run directly through JDBC or Flyway do not
+produce completion events.
+
+If the pre-query callback throws, the statement is not executed. If the
+completion callback throws, the exception propagates, but the statement may
+already have executed or committed; on a failed operation, the logger error is
+attached as suppressed instead of replacing the original error. Make loggers
+thread-safe if the database is shared by threads.
+
+The ordered `binds` contain values, Java types, and SQL types, including for
+nulls. **Bind values may contain secrets or personal data.** The example logs
+only the SQL and does not print bind values. SQL itself can also contain
+sensitive information; protect and configure logs accordingly.
+
+For custom connection managers and codecs, pass the logger as the fourth
+argument to `new Drizzql(connections, dialect, codecs, queryLogger)`.
+
 ## Transactions
 
 Pass work through the explicit transaction handle:
@@ -80,6 +124,19 @@ drizzql:
 
 Supported explicit dialect values are PostgreSQL, MySQL 8.4, and SQLite.
 Provide your own `Drizzql` bean to back off from auto-configuration.
+To enable query logging on the auto-configured bean, provide one `QueryLogger`
+bean (or mark one `@Primary` when multiple are present):
+
+```java
+@Bean
+QueryLogger queryLogger() {
+    return QueryLogger.onCompletion(metrics ->
+            log.info("SQL: {} [duration={} ms, success={}]",
+                    metrics.sql(), metrics.elapsedNanos() / 1_000_000.0, metrics.success()));
+}
+```
+
+The callback is also used for Spring-managed and nested transactions.
 
 Calls made inside `@Transactional` reuse Spring's enclosing transaction:
 

@@ -18,9 +18,14 @@ public class Drizzql implements QueryExecutor {
     private final ConnectionManager connections;
     private final Dialect dialect;
     private final CodecRegistry codecs;
+    private final QueryLogger queryLogger;
 
     public Drizzql(DataSource dataSource, Dialect dialect) {
         this(new DataSourceConnectionManager(dataSource), dialect, CodecRegistry.defaults());
+    }
+
+    public Drizzql(DataSource dataSource, Dialect dialect, QueryLogger queryLogger) {
+        this(new DataSourceConnectionManager(dataSource), dialect, CodecRegistry.defaults(), queryLogger);
     }
 
     public Drizzql(ConnectionManager connections, Dialect dialect) {
@@ -28,9 +33,14 @@ public class Drizzql implements QueryExecutor {
     }
 
     public Drizzql(ConnectionManager connections, Dialect dialect, CodecRegistry codecs) {
+        this(connections, dialect, codecs, QueryLogger.none());
+    }
+
+    public Drizzql(ConnectionManager connections, Dialect dialect, CodecRegistry codecs, QueryLogger queryLogger) {
         this.connections = Objects.requireNonNull(connections, "connections");
         this.dialect = Objects.requireNonNull(dialect, "dialect");
         this.codecs = Objects.requireNonNull(codecs, "codecs");
+        this.queryLogger = Objects.requireNonNull(queryLogger, "queryLogger");
     }
 
     protected ConnectionManager connections() {
@@ -100,7 +110,7 @@ public class Drizzql implements QueryExecutor {
             throw new DataAccessException("Cannot begin transaction", exception);
         }
 
-        JdbcTransaction transaction = new JdbcTransaction(connection, dialect, codecs);
+        JdbcTransaction transaction = new JdbcTransaction(connection, dialect, codecs, queryLogger);
         Throwable failure = null;
         T result = null;
         try {
@@ -139,7 +149,7 @@ public class Drizzql implements QueryExecutor {
     protected final <T> T inExistingTransaction(Connection connection, TransactionBody<T> body) {
         Objects.requireNonNull(connection, "connection");
         Objects.requireNonNull(body, "body");
-        JdbcTransaction transaction = new JdbcTransaction(connection, dialect, codecs);
+        JdbcTransaction transaction = new JdbcTransaction(connection, dialect, codecs, queryLogger);
         try {
             return body.inTransaction(transaction);
         } catch (Throwable throwable) {
@@ -153,7 +163,7 @@ public class Drizzql implements QueryExecutor {
         Connection connection = acquire();
         Throwable failure = null;
         try {
-            return body.apply(new JdbcOperations(connection, dialect, codecs));
+            return body.apply(new JdbcOperations(connection, dialect, codecs, queryLogger));
         } catch (Throwable throwable) {
             failure = throwable;
             return throwFailure(throwable);

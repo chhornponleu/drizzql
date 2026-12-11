@@ -1,10 +1,12 @@
 package dev.drizzql.spring;
 
 import dev.drizzql.jdbc.Drizzql;
+import dev.drizzql.jdbc.QueryLogger;
 import dev.drizzql.sql.Dialect;
 import java.util.Map;
 import javax.sql.DataSource;
 import org.springframework.beans.factory.config.ConfigurableListableBeanFactory;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.boot.autoconfigure.AutoConfiguration;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnBean;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnClass;
@@ -28,14 +30,16 @@ public class DrizzqlAutoConfiguration {
     public Drizzql drizzql(
             ConfigurableListableBeanFactory beanFactory,
             DrizzqlProperties properties,
-            PlatformTransactionManager transactionManager) {
+            PlatformTransactionManager transactionManager,
+            ObjectProvider<QueryLogger> queryLogger) {
         DataSource dataSource = selectDataSource(beanFactory, properties);
         Dialect configured = DialectDiscovery.from(properties.getDialect());
         Dialect dialect = configured == null ? DialectDiscovery.discover(dataSource) : configured;
         return new SpringManagedDrizzql(
                 new SpringConnectionManager(dataSource),
                 dialect,
-                transactionManager);
+                transactionManager,
+                queryLogger.getIfAvailable(QueryLogger::none));
     }
 
     private static DataSource selectDataSource(

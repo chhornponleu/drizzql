@@ -55,6 +55,9 @@ Key projectKey = Key.of(Tasks.TENANT_ID, Tasks.ID);
 Order matters for composite binds and relationship grouping. A `Key` requires
 all columns to belong to the same table reference.
 
+Typed relationship descriptors can live in these same schema classes; see
+[relations](relations.md) for lazy declarations and nested `with` queries.
+
 Declare a foreign key with matching source and target arity:
 
 ```java

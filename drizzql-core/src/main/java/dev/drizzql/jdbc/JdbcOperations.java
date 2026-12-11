@@ -21,11 +21,13 @@ final class JdbcOperations {
     private final Connection connection;
     private final Dialect dialect;
     private final CodecRegistry codecs;
+    private final QueryLogger queryLogger;
 
-    JdbcOperations(Connection connection, Dialect dialect, CodecRegistry codecs) {
+    JdbcOperations(Connection connection, Dialect dialect, CodecRegistry codecs, QueryLogger queryLogger) {
         this.connection = Objects.requireNonNull(connection, "connection");
         this.dialect = Objects.requireNonNull(dialect, "dialect");
         this.codecs = Objects.requireNonNull(codecs, "codecs");
+        this.queryLogger = Objects.requireNonNull(queryLogger, "queryLogger");
     }
 
     Dialect dialect() {
@@ -36,14 +38,18 @@ final class JdbcOperations {
         return codecs;
     }
 
+    QueryLogger queryLogger() {
+        return queryLogger;
+    }
+
     <T> List<T> select(Select query, RowMapper<T> mapper) {
         RenderedQuery rendered = query.render(dialect);
-        try (PreparedStatement statement = prepare(rendered);
-             ResultSet resultSet = statement.executeQuery()) {
-            return map(resultSet, query.projections(), mapper);
-        } catch (SQLException exception) {
-            throw new DataAccessException("SELECT failed: " + rendered.sql(), exception);
-        }
+        return execute(rendered, "SELECT", () -> {
+            try (PreparedStatement statement = prepare(rendered);
+                 ResultSet resultSet = statement.executeQuery()) {
+                return map(resultSet, query.projections(), mapper);
+            }
+        });
     }
 
     <T> List<T> insertReturning(Insert query, RowMapper<T> mapper) {
@@ -51,12 +57,12 @@ final class JdbcOperations {
         if (rendered.returnedColumns().isEmpty()) {
             throw new IllegalArgumentException("Insert does not request returned columns");
         }
-        try (PreparedStatement statement = prepare(rendered);
-             ResultSet resultSet = statement.executeQuery()) {
-            return mapReturned(resultSet, rendered.returnedColumns(), mapper);
-        } catch (SQLException exception) {
-            throw new DataAccessException("INSERT RETURNING failed: " + rendered.sql(), exception);
-        }
+        return execute(rendered, "INSERT RETURNING", () -> {
+            try (PreparedStatement statement = prepare(rendered);
+                 ResultSet resultSet = statement.executeQuery()) {
+                return mapReturned(resultSet, rendered.returnedColumns(), mapper);
+            }
+        });
     }
 
     <K> K insertGeneratedKey(Insert query, Column<K> keyColumn) {
@@ -67,31 +73,31 @@ final class JdbcOperations {
         if (rendered.generatedKey() != keyColumn) {
             throw new IllegalArgumentException("Generated key request and read column do not match");
         }
-        try (PreparedStatement statement = prepare(rendered, true)) {
-            statement.executeUpdate();
-            try (ResultSet keys = statement.getGeneratedKeys()) {
-                if (!keys.next()) {
-                    throw new DataAccessException("The generated-key INSERT returned no key");
-                }
-                int keyIndex = 1;
-                java.sql.ResultSetMetaData metadata = keys.getMetaData();
-                boolean matched = false;
-                for (int index = 1; index <= metadata.getColumnCount(); index++) {
-                    if (metadata.getColumnLabel(index).equalsIgnoreCase(keyColumn.name())) {
-                        keyIndex = index;
-                        matched = true;
-                        break;
+        return execute(rendered, "INSERT generated-key operation", () -> {
+            try (PreparedStatement statement = prepare(rendered, true)) {
+                statement.executeUpdate();
+                try (ResultSet keys = statement.getGeneratedKeys()) {
+                    if (!keys.next()) {
+                        throw new DataAccessException("The generated-key INSERT returned no key");
                     }
+                    int keyIndex = 1;
+                    java.sql.ResultSetMetaData metadata = keys.getMetaData();
+                    boolean matched = false;
+                    for (int index = 1; index <= metadata.getColumnCount(); index++) {
+                        if (metadata.getColumnLabel(index).equalsIgnoreCase(keyColumn.name())) {
+                            keyIndex = index;
+                            matched = true;
+                            break;
+                        }
+                    }
+                    if (!matched && metadata.getColumnCount() != 1) {
+                        throw new DataAccessException("Generated-key result did not contain column "
+                                + keyColumn.name());
+                    }
+                    return codecs.read(keys, keyIndex, keyColumn.javaType(), keyColumn.sqlType(), dialect);
                 }
-                if (!matched && metadata.getColumnCount() != 1) {
-                    throw new DataAccessException("Generated-key result did not contain column "
-                            + keyColumn.name());
-                }
-                return codecs.read(keys, keyIndex, keyColumn.javaType(), keyColumn.sqlType(), dialect);
             }
-        } catch (SQLException exception) {
-            throw new DataAccessException("INSERT generated-key operation failed: " + rendered.sql(), exception);
-        }
+        });
     }
 
     int update(Update query) {
@@ -119,11 +125,49 @@ final class JdbcOperations {
     }
 
     private int executeUpdate(RenderedQuery rendered, String operation) {
-        try (PreparedStatement statement = prepare(rendered)) {
-            return statement.executeUpdate();
-        } catch (SQLException exception) {
-            throw new DataAccessException(operation + " failed: " + rendered.sql(), exception);
+        return execute(rendered, operation, () -> {
+            try (PreparedStatement statement = prepare(rendered)) {
+                return statement.executeUpdate();
+            }
+        });
+    }
+
+    private <T> T execute(RenderedQuery rendered, String operation, SqlOperation<T> action) {
+        boolean logging = queryLogger != QueryLogger.none();
+        if (logging) {
+            queryLogger.log(rendered.sql(), rendered.binds());
         }
+        long start = logging ? System.nanoTime() : 0;
+        Throwable failure = null;
+        try {
+            return action.run();
+        } catch (SQLException exception) {
+            DataAccessException wrapped = new DataAccessException(operation + " failed: " + rendered.sql(), exception);
+            failure = wrapped;
+            throw wrapped;
+        } catch (RuntimeException | Error exception) {
+            failure = exception;
+            throw exception;
+        } finally {
+            if (logging) {
+                long elapsed = System.nanoTime() - start;
+                try {
+                    queryLogger.completed(new QueryMetrics(rendered.sql(), rendered.binds(), elapsed, failure == null));
+                } catch (RuntimeException | Error loggerFailure) {
+                    if (failure == null) {
+                        throw loggerFailure;
+                    }
+                    if (loggerFailure != failure) {
+                        failure.addSuppressed(loggerFailure);
+                    }
+                }
+            }
+        }
+    }
+
+    @FunctionalInterface
+    private interface SqlOperation<T> {
+        T run() throws SQLException;
     }
 
     private PreparedStatement prepare(RenderedQuery rendered) throws SQLException {

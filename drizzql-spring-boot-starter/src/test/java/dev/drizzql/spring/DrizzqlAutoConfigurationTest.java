@@ -3,8 +3,14 @@ package dev.drizzql.spring;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.drizzql.jdbc.Drizzql;
+import dev.drizzql.jdbc.DataAccessException;
+import dev.drizzql.jdbc.QueryLogger;
+import dev.drizzql.query.Select;
+import dev.drizzql.schema.ComparableColumn;
+import dev.drizzql.schema.Table;
 import dev.drizzql.sql.Dialects;
 import org.junit.jupiter.api.Test;
 import org.springframework.boot.autoconfigure.AutoConfigurations;
@@ -15,6 +21,8 @@ import org.springframework.jdbc.datasource.DataSourceTransactionManager;
 import org.springframework.transaction.PlatformTransactionManager;
 import org.sqlite.SQLiteDataSource;
 import javax.sql.DataSource;
+import java.util.ArrayList;
+import java.util.List;
 
 final class DrizzqlAutoConfigurationTest {
     private final ApplicationContextRunner runner = new ApplicationContextRunner()
@@ -52,6 +60,38 @@ final class DrizzqlAutoConfigurationTest {
                             context.getBean("selected"),
                             context.getBean(SpringManagedDrizzql.class).dataSource());
                 });
+    }
+
+    @Test
+    void usesQueryLoggerBeanForStandaloneAndNestedTransactions() {
+        List<String> sql = new ArrayList<>();
+        runner.withBean(QueryLogger.class, () -> (statement, binds) -> sql.add(statement))
+                .run(context -> {
+                    Drizzql db = context.getBean(Drizzql.class);
+                    Select query = Select.from(MissingTable.TABLE).select(MissingTable.ID);
+                    assertThrows(DataAccessException.class,
+                            () -> db.select(query, (row, number) -> row.get(MissingTable.ID)));
+                    db.transaction(tx -> {
+                        assertThrows(DataAccessException.class, () -> tx.transaction(nested -> {
+                            nested.select(query, (row, number) -> row.get(MissingTable.ID));
+                            return null;
+                        }));
+                        return null;
+                    });
+                    assertEquals(2, sql.size());
+                    assertTrue(sql.stream().allMatch(statement -> statement.contains("missing_logger_table")));
+                });
+    }
+
+    static final class MissingTable extends Table {
+        static final MissingTable TABLE = new MissingTable();
+        static final ComparableColumn<Long> ID = TABLE.id;
+        private final ComparableColumn<Long> id;
+
+        private MissingTable() {
+            super("missing_logger_table");
+            id = bigintColumn("id", false);
+        }
     }
 
     private static SQLiteDataSource sqliteDataSource(String name) {

@@ -68,6 +68,26 @@ final class CompileTimeTypingTest {
                 """.formatted(TABLE)));
     }
 
+    @Test
+    void relationDescriptorsCheckParentAndNestedRecordTypes() throws Exception {
+        String declarations = """
+                import dev.drizzql.relation.*;
+                record Project(long id) {}
+                record Task(long id) {}
+                record User(long id) {}
+                final class Example {
+                  static Relation<Project, Task> tasks;
+                  static Relation<Task, User> assignee;
+                  static void query(RelationQuery<Project> projects) {
+                    %s
+                  }
+                }
+                """;
+        assertTrue(compile(declarations.formatted(
+                "projects.with(tasks, edge -> edge.with(assignee));")));
+        assertFalse(compile(declarations.formatted("projects.with(assignee);")));
+    }
+
     private boolean compile(String source) throws IOException {
         JavaCompiler compiler = ToolProvider.getSystemJavaCompiler();
         if (compiler == null) {

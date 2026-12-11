@@ -18,9 +18,9 @@ final class JdbcTransaction implements Transaction {
     private final JdbcOperations operations;
     private boolean active = true;
 
-    JdbcTransaction(Connection connection, Dialect dialect, CodecRegistry codecs) {
+    JdbcTransaction(Connection connection, Dialect dialect, CodecRegistry codecs, QueryLogger queryLogger) {
         this.connection = Objects.requireNonNull(connection, "connection");
-        this.operations = new JdbcOperations(connection, dialect, codecs);
+        this.operations = new JdbcOperations(connection, dialect, codecs, queryLogger);
     }
 
     @Override
@@ -75,7 +75,8 @@ final class JdbcTransaction implements Transaction {
             throw new DataAccessException("Cannot create nested transaction savepoint", exception);
         }
 
-        JdbcTransaction nested = new JdbcTransaction(connection, operations.dialect(), operations.codecs());
+        JdbcTransaction nested = new JdbcTransaction(
+                connection, operations.dialect(), operations.codecs(), operations.queryLogger());
         Throwable failure = null;
         try {
             T result = body.inTransaction(nested);

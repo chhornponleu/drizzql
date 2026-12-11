@@ -1,130 +1,144 @@
 # Relations
 
-Drizzql relation loading is explicit and batched. It does not discover ORM
-mappings or execute a query for each root object.
+Declare typed relations alongside your schema, then request them with `with`.
+Loading is batched, not one query per parent. See the runnable
+[Spring demo schema](../../drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/Schema.java)
+and [project service](../../drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/ProjectService.java).
+For a smaller tenant-free example, see
+[todo service](../../drizzql-demo-spring/src/main/java/dev/drizzql/demo/spring/TodoService.java):
+it loads todo notes with `.with(Schema.Todos.NOTES)`.
 
 ## Declare relationships
 
-Use the same ordered keys declared by the schema:
+Put each descriptor in its source table class. The type parameters are the
+source and target record types:
 
 ```java
-Relationship projectTasks = Relationship.oneToMany(
-        Projects.KEY,
-        Tasks.PROJECT_KEY);
+// Inside Projects
+public static final Relation<Project, Task> TASKS = Relation.of(
+        () -> Relationship.oneToMany(Projects.KEY, Tasks.PROJECT_KEY),
+        Task.class);
 
-Relationship taskAssignee = Relationship.manyToOne(
-        Tasks.ASSIGNEE_KEY,
-        Users.KEY);
+public static final Relation<Project, User> MEMBERS = Relation.of(
+        () -> Relationship.manyToMany(
+                Projects.KEY, ProjectMembers.PROJECT_KEY,
+                ProjectMembers.USER_KEY, Users.KEY),
+        User.class);
 
-Relationship projectMembers = Relationship.manyToMany(
-        Projects.KEY,
-        ProjectMembers.PROJECT_KEY,
-        ProjectMembers.USER_KEY,
-        Users.KEY);
+// Inside Tasks
+public static final Relation<Task, User> ASSIGNEE = Relation.of(
+        () -> Relationship.manyToOne(Tasks.ASSIGNEE_KEY, Users.KEY),
+        User.class);
 ```
 
-Composite keys must have matching arity and order. For many-to-many, the two
-junction keys are joined to the target table in one batch query.
+Declare the ordered keys and junction keys explicitly: Drizzql cannot infer
+which foreign key or junction to use. Composite key columns must match in
+arity and order. The suppliers defer resolving the other schema classes,
+avoiding eager static initialization cycles.
 
-## Load roots first
-
-Page roots with deterministic ordering and a unique tie-breaker:
-
-```java
-RelationLoader loader = new RelationLoader(tx);
-
-List<Project> projects = loader.loadRoots(
-        Select.from(Projects.TABLE)
-                .select(projectColumns())
-                .where(Projects.TENANT_ID.eq(tenantId))
-                .orderBy(Projects.ID.asc())
-                .limit(50),
-        Project.class);
-```
-
-## Load one relationship
-
-Provide the root-to-key function, child query, and child mapper:
+By default, the target projection is derived from the record's component
+names. Column names match components ignoring case and underscores, so
+`tenant_id` matches `tenantId`. Every component must have exactly one
+matching column. The source record must also contain the relationship's key
+components. For a different projection or ordered children, supply a query:
 
 ```java
-RelatedRows<Project, Task> tasks = loader.load(
-        projectTasks,
-        projects,
-        project -> RowKey.of(project.tenantId(), project.id()),
-        Select.from(Tasks.TABLE)
+public static final Relation<Project, Task> TASKS = Relation.of(
+        () -> Relationship.oneToMany(Projects.KEY, Tasks.PROJECT_KEY),
+        () -> Select.from(Tasks.TABLE)
                 .select(taskColumns())
                 .orderBy(Tasks.ID.asc()),
         Task.class);
 ```
 
-Drizzql:
+The supplied query must target the relationship's target table; for
+many-to-many it targets the final table, not the junction. It must project
+every component needed by the target record, including keys needed for
+nested relations.
 
-1. removes duplicate full lookup keys;
-2. ignores root keys containing `null`;
-3. reserves binds for fixed filters;
-4. divides keys across batches by full key arity and the dialect bind limit;
-5. preserves declared child ordering;
-6. groups every target row by the complete key.
+## Build a graph
 
-Do not add per-parent limits to the child query. Page the roots; all children
-of selected roots are returned.
+```java
+RelationResult<Project> result = tx.query(
+        Select.from(Projects.TABLE)
+                .select(projectColumns())
+                .where(Projects.TENANT_ID.eq(tenantId))
+                .orderBy(Projects.ID.asc())
+                .limit(50),
+        Project.class)
+        .with(Projects.TASKS, tasks -> tasks.with(Tasks.ASSIGNEE))
+        .with(Projects.MEMBERS)
+        .fetch();
+```
+
+Use `db.query(...)` outside a transaction or `tx.query(...)` inside one.
+For an unfiltered query, `db.query(Projects.TABLE, Project.class)` derives
+the root record projection by the same naming rules. For paging, use an
+explicit `Select` with deterministic ordering and a unique tie-breaker.
 
 ## Assemble DTOs
 
-`RelatedRows` provides immutable relationship access:
+`fetch()` returns root records and typed related rows, not automatically
+nested records. Assemble your desired immutable response without more SQL:
 
 ```java
-List<TaskView> taskViews = tasks.children(project).stream()
-        .map(task -> new TaskView(
-                task.id(),
-                task.title(),
-                assignees.one(task).orElse(null)))
-        .toList();
-
-List<ProjectView> graph = tasks.assemble((project, projectTasks) ->
-        new ProjectView(
+List<ProjectView> graph = result.roots().stream()
+        .map(project -> new ProjectView(
+                project.tenantId(),
                 project.id(),
                 project.name(),
-                projectTasks,
-                members.children(project)));
+                result.related(Projects.TASKS, project).stream()
+                        .map(task -> new TaskView(
+                                task.id(),
+                                task.title(),
+                                result.one(Tasks.ASSIGNEE, task).orElse(null)))
+                        .toList(),
+                result.related(Projects.MEMBERS, project)))
+        .toList();
 ```
 
-- Empty to-many relationships return immutable empty lists.
-- A missing nullable to-one relationship is `Optional.empty()` through `one`.
-- Multiple target rows for a many-to-one key are rejected.
-- DTO construction is bottom-up: load leaves, then assemble parent views.
+Empty to-many relations return immutable empty lists; missing nullable to-one
+relations return `Optional.empty()`. Asking for a descriptor not present in
+the graph, or one used more than once in the graph, fails explicitly. Use
+distinct descriptors or the edge-handle API for repeated paths.
 
-## Many-to-many
+## Custom mapping and low-level loading
 
-The child query targets the relation's final table. The loader adds the
-junction join and selects the junction owner key:
+The existing edge API supports custom key functions and per-query
+projections. For example:
 
 ```java
-RelatedRows<Project, User> members = loader.load(
-        projectMembers,
-        projects,
+RelationQuery<Project> projects = new RelationLoader(tx).query(projectQuery, Project.class);
+RelationEdge<Project, Task> tasks = projects.with(
+        Relationship.oneToMany(Projects.KEY, Tasks.PROJECT_KEY),
         project -> RowKey.of(project.tenantId(), project.id()),
-        Select.from(Users.TABLE)
-                .select(userColumns())
-                .orderBy(Users.ID.asc()),
-        User.class);
+        taskQuery,
+        Task.class);
+RelationResult<Project> result = projects.fetch();
+List<Task> rows = result.related(tasks, result.roots().getFirst());
 ```
 
-The junction join counts as one batch statement, not a separate owner lookup.
+`RelationLoader.load(...)` is also available for already-loaded parent rows,
+custom mappers, and explicit `RelationOptions` bind budgets.
 
 ## Statement contract
 
-The statement budget is one root `SELECT` plus one `SELECT` per nonempty batch
-and requested relationship:
+The loader deduplicates full keys, accounts for fixed filter binds, and splits
+them by the dialect's bind limit. A many-to-many batch joins the junction to
+the target in one statement. Single-column lookup keys use `IN (?, ...)`;
+composite keys use grouped equality conditions so each full key stays together.
+Declared child ordering is preserved. Per-parent
+child pagination is not supported; page roots instead.
 
-| Graph | Statements |
+| Graph | SELECT executions |
 |---|---:|
 | Empty root page with requested graph | 1 |
 | Projects → tasks → assignee, one batch per edge | 3 |
 | Same graph plus members | 4 |
 | 11 project keys, 10-key task batch capacity | 3 |
 
-Run relation loading through `tx` when every graph statement must share one
-connection and snapshot.
+Use `tx.query` to run the graph on the transaction's connection. A stable
+snapshot across statements requires an appropriate isolation level for the
+database and workload.
 
 Next: [database connections](database-connections.md).

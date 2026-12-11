@@ -23,6 +23,10 @@ public final class RelationLoader {
         this.executor = Objects.requireNonNull(executor, "executor");
     }
 
+    public <R> RelationQuery<R> query(Select rootQuery, Class<R> rootClass) {
+        return new RelationQuery<>(this, rootQuery, rootClass);
+    }
+
     public <R> List<R> loadRoots(Select rootQuery, RowMapper<R> rootMapper) {
         return executor.select(rootQuery, rootMapper);
     }
@@ -191,6 +195,9 @@ public final class RelationLoader {
     }
 
     private static Condition batchCondition(Key key, List<RowKey> rowKeys) {
+        if (key.columns().size() == 1) {
+            return singleColumnBatchCondition(key.columns().getFirst(), rowKeys);
+        }
         Condition batch = null;
         for (RowKey rowKey : rowKeys) {
             Condition single = null;
@@ -203,6 +210,19 @@ public final class RelationLoader {
             batch = batch == null ? single : batch.or(single);
         }
         return batch;
+    }
+
+    private static <T> Condition singleColumnBatchCondition(Column<T> column, List<RowKey> rowKeys) {
+        List<T> values = new ArrayList<>(rowKeys.size());
+        for (RowKey rowKey : rowKeys) {
+            Object value = rowKey.values().getFirst();
+            if (!column.javaType().isInstance(value)) {
+                throw new IllegalArgumentException("Key value " + value + " is not assignable to "
+                        + column.javaType().getTypeName());
+            }
+            values.add(column.javaType().cast(value));
+        }
+        return column.in(values);
     }
 
     private static RowKey keyFrom(Row row, Key key) {

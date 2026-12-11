@@ -3,6 +3,8 @@ package dev.drizzql.spring;
 import dev.drizzql.jdbc.DataAccessException;
 import dev.drizzql.jdbc.Drizzql;
 import dev.drizzql.jdbc.TransactionBody;
+import dev.drizzql.jdbc.QueryLogger;
+import dev.drizzql.jdbc.CodecRegistry;
 import dev.drizzql.sql.Dialect;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -19,7 +21,15 @@ public final class SpringManagedDrizzql extends Drizzql {
             SpringConnectionManager connectionManager,
             Dialect dialect,
             PlatformTransactionManager transactionManager) {
-        super(connectionManager, dialect);
+        this(connectionManager, dialect, transactionManager, QueryLogger.none());
+    }
+
+    public SpringManagedDrizzql(
+            SpringConnectionManager connectionManager,
+            Dialect dialect,
+            PlatformTransactionManager transactionManager,
+            QueryLogger queryLogger) {
+        super(connectionManager, dialect, CodecRegistry.defaults(), queryLogger);
         this.connectionManager = connectionManager;
         this.transactions = new TransactionTemplate(transactionManager);
     }

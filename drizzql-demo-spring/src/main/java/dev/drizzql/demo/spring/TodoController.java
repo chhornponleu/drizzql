@@ -59,6 +59,20 @@ public class TodoController {
         return ResponseEntity.of(todos.get(todoId));
     }
 
+    @PostMapping("/{todoId}/notes")
+    @Operation(summary = "Add a note to a todo")
+    @ApiResponses({
+            @ApiResponse(responseCode = "201", description = "Note created"),
+            @ApiResponse(responseCode = "400", description = "Invalid request", content = @Content),
+            @ApiResponse(responseCode = "404", description = "Todo not found", content = @Content)
+    })
+    public ResponseEntity<TodoNote> addNote(
+            @PathVariable long todoId, @RequestBody CreateTodoNoteRequest request) {
+        return todos.addNote(todoId, request)
+                .map(note -> ResponseEntity.status(201).body(note))
+                .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
     @PostMapping("/{todoId}")
     @Operation(summary = "Update a todo with POST")
     @ApiResponses({

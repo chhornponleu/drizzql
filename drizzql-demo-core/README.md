@@ -17,3 +17,9 @@ curl http://localhost:7070/tasks/1
 
 Override the file or port with `-Ddrizzql.database=...` and
 `-Ddrizzql.port=...`.
+
+The demo logs Drizzql SQL, elapsed milliseconds, and success at INFO under
+`dev.drizzql.sql` without bind values.
+Disable it with `-Dorg.slf4j.simpleLogger.log.dev.drizzql.sql=off`. See
+[query logging](../docs/usage/database-connections.md#query-logging) for
+custom logger configuration and data-sensitivity considerations.
