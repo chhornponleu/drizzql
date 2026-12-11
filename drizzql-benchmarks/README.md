@@ -1,6 +1,6 @@
 # SQLite todo benchmark
 
-Compare Drizzql, Hibernate's native `Session`, and JPA's `EntityManager`.
+Compare Drizzql, Hibernate `Session`, JPA `EntityManager`, MyBatis and Spring JdbcTemplate.
 JPA is an API specification, not a standalone database implementation: this
 benchmark uses Hibernate as its JPA provider, so the two ORM results are not
 independent implementations.

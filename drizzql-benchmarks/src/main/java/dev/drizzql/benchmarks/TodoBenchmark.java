@@ -35,13 +35,13 @@ public final class TodoBenchmark {
         out.printf("SQLite JDBC %s; Hibernate %s; batch size %,d; warmup %,d; runs %d%n",
                 org.sqlite.SQLiteJDBCLoader.getVersion(), hibernateVersion(),
                 options.batchSize(), options.warmup(), options.runs());
-        out.println("JPA uses Hibernate as its provider. Times include row checks and transaction boundaries.");
+        out.println("JPA uses Hibernate as its provider; MyBatis and JdbcTemplate run hand-written SQL. Times include row checks and transaction boundaries.");
         if (options.warmup() > 0) {
             for (Engine engine : Engine.values()) {
                 scenario(engine, options.warmup(), options.batchSize(), temporaryParent, ignored -> { });
             }
         }
-        out.printf("%-18s %3s %10s %-10s %11s %12s %15s%n",
+        out.printf("%-20s %3s %10s %-10s %11s %12s %15s%n",
                 "Implementation", "Run", "Rows", "Operation", "Seconds", "us/row", "rows/s");
         for (int run = 1; run <= options.runs(); run++) {
             for (int size : options.sizes()) {
@@ -49,7 +49,7 @@ public final class TodoBenchmark {
                     int runNumber = run;
                     scenario(engine, size, options.batchSize(), temporaryParent, result -> {
                         double seconds = result.nanos() / 1_000_000_000.0;
-                        out.printf(Locale.ROOT, "%-18s %3d %,10d %-10s %,11.3f %,12.2f %,15.0f%n",
+                        out.printf(Locale.ROOT, "%-20s %3d %,10d %-10s %,11.3f %,12.2f %,15.0f%n",
                                 engine.label, runNumber, size, result.operation(), seconds,
                                 result.nanos() / 1000.0 / size, size / seconds);
                         out.flush();
@@ -136,6 +136,12 @@ public final class TodoBenchmark {
         },
         JPA("JPA (Hibernate)") {
             TodoWorkload create(SQLiteDataSource dataSource) { return new OrmWorkload.Jpa(dataSource); }
+        },
+        MYBATIS("MyBatis") {
+            TodoWorkload create(SQLiteDataSource dataSource) { return new MyBatisWorkload(dataSource); }
+        },
+        JDBC_TEMPLATE("Spring JdbcTemplate") {
+            TodoWorkload create(SQLiteDataSource dataSource) { return new JdbcTemplateWorkload(dataSource); }
         };
 
         private final String label;

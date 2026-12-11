@@ -63,7 +63,7 @@ See `quickstarts/core` for a standalone consumer POM that depends only on
 - `drizzql-demo-core` and `drizzql-demo-spring` consume only published module
   boundaries.
 - `drizzql-benchmarks` compares SQLite todo workloads using Drizzql, Hibernate
-  Session, and JPA. See its [benchmark guide](drizzql-benchmarks/README.md).
+  Session, JPA, MyBatis, and Spring JdbcTemplate. See its [benchmark guide](drizzql-benchmarks/README.md).
 
 Only pinned database and driver combinations that pass the compatibility suite
 are valid release combinations. See [the compatibility matrix](docs/compatibility.md).

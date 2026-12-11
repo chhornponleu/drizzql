@@ -22,7 +22,7 @@ class TodoBenchmarkTest {
         }
         String text = bytes.toString(StandardCharsets.UTF_8);
         assertTrue(text.contains("JPA uses Hibernate as its provider"));
-        for (String engine : List.of("Drizzql", "Hibernate Session", "JPA (Hibernate)")) {
+        for (String engine : List.of("Drizzql", "Hibernate Session", "JPA (Hibernate)", "MyBatis", "Spring JdbcTemplate")) {
             for (String operation : List.of("insert", "update", "list", "find", "delete")) {
                 assertTrue(text.lines().anyMatch(line -> line.startsWith(engine) && line.contains(operation)),
                         () -> "Missing " + engine + " " + operation + " in " + text);
