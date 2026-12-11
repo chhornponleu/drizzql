@@ -1,5 +1,6 @@
 package dev.drizzql.demo.spring;
 
+import dev.drizzql.schema.Column;
 import dev.drizzql.schema.ComparableColumn;
 import dev.drizzql.schema.Key;
 import dev.drizzql.schema.StringColumn;
@@ -91,6 +92,24 @@ public final class Schema {
             tenantId = varcharColumn("tenant_id", false);
             projectId = bigintColumn("project_id", false);
             userId = bigintColumn("user_id", false);
+        }
+    }
+
+    public static final class Todos extends Table {
+        public static final Todos TABLE = new Todos();
+        public static final ComparableColumn<Long> ID = TABLE.id;
+        public static final StringColumn TITLE = TABLE.title;
+        public static final Column<Boolean> COMPLETED = TABLE.completed;
+
+        private final ComparableColumn<Long> id;
+        private final StringColumn title;
+        private final Column<Boolean> completed;
+
+        private Todos() {
+            super("todos");
+            id = bigintColumn("id", false);
+            title = varcharColumn("title", false);
+            completed = booleanColumn("completed", false);
         }
     }
 }

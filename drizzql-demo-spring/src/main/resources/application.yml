@@ -1,10 +1,17 @@
 spring:
   datasource:
-    url: ${DRIZZQL_DATABASE_URL:jdbc:postgresql://localhost:5432/drizzql}
-    username: ${DRIZZQL_DATABASE_USER:drizzql}
-    password: ${DRIZZQL_DATABASE_PASSWORD:drizzql}
+    url: ${DRIZZQL_DATABASE_URL:jdbc:sqlite:drizzql-demo-spring.sqlite}
+    username: ${DRIZZQL_DATABASE_USER:}
+    password: ${DRIZZQL_DATABASE_PASSWORD:}
+    hikari:
+      connection-init-sql: PRAGMA foreign_keys = ON
   flyway:
     enabled: true
+    locations: ${DRIZZQL_FLYWAY_LOCATIONS:classpath:db/migration/sqlite}
 
 drizzql:
-  dialect: postgresql
+  dialect: ${DRIZZQL_DIALECT:sqlite}
+
+springdoc:
+  api-docs:
+    path: /v3/api-docs

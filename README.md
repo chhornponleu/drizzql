@@ -3,6 +3,17 @@
 Drizzql is a Java 21 library for typed schema declarations, SQL building, thin
 JDBC execution, and explicit batched relationship loading.
 
+## Documentation
+
+Start with the [usage guide](docs/usage/README.md):
+
+- [Get started](docs/usage/get-started.md)
+- [Schema](docs/usage/schema.md)
+- [Relations](docs/usage/relations.md)
+- [Database connections](docs/usage/database-connections.md)
+- [Query data](docs/usage/query-data.md)
+- [Migration](docs/usage/migration.md)
+
 ## Build
 
 ```bash

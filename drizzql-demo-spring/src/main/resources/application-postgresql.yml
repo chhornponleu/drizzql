@@ -1,0 +1,12 @@
+spring:
+  datasource:
+    url: ${DRIZZQL_DATABASE_URL:jdbc:postgresql://localhost:5432/drizzql}
+    username: ${DRIZZQL_DATABASE_USER:drizzql}
+    password: ${DRIZZQL_DATABASE_PASSWORD:drizzql}
+    hikari:
+      connection-init-sql:
+  flyway:
+    locations: classpath:db/migration/postgresql
+
+drizzql:
+  dialect: postgresql

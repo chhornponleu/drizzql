@@ -25,20 +25,20 @@ public final class TaskRepository {
                             .generatedKey(Tasks.ID),
                     Tasks.ID);
             return tx.select(
-                            Select.from(Tasks.TASKS)
-                                    .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
-                                    .where(Tasks.ID.eq(id)),
-                            Records.mapper(Task.class))
+                    Select.from(Tasks.TASKS)
+                            .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
+                            .where(Tasks.ID.eq(id)),
+                    Records.mapper(Task.class))
                     .getFirst();
         });
     }
 
     public Optional<Task> read(long id) {
         return db.select(
-                        Select.from(Tasks.TASKS)
-                                .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
-                                .where(Tasks.ID.eq(id)),
-                        Records.mapper(Task.class))
+                Select.from(Tasks.TASKS)
+                        .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
+                        .where(Tasks.ID.eq(id)).limit(1),
+                Records.mapper(Task.class))
                 .stream()
                 .findFirst();
     }

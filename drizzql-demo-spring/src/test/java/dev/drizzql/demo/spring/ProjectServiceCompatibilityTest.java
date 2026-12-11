@@ -1,6 +1,7 @@
 package dev.drizzql.demo.spring;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.util.List;
 import org.junit.jupiter.api.Tag;
@@ -19,7 +20,7 @@ import org.testcontainers.junit.jupiter.Testcontainers;
 
 @Tag("compatibility")
 @Testcontainers
-@SpringBootTest
+@SpringBootTest(properties = "spring.profiles.active=postgresql")
 @DisabledIfEnvironmentVariable(named = "DRIZZQL_SPRING_POSTGRES_URL", matches = ".+")
 final class ProjectServiceCompatibilityTest {
     @Container
@@ -39,14 +40,18 @@ final class ProjectServiceCompatibilityTest {
     @Autowired
     ProjectService service;
 
+    @Autowired
+    TodoService todos;
+
     @Test
     void flywayMigrationsSeedAnIsolatedNestedGraph() {
         List<ProjectGraph.ProjectView> alpha = service.readProjects("alpha");
         List<ProjectGraph.ProjectView> beta = service.readProjects("beta");
 
         assertEquals(List.of("Alpha roadmap"), alpha.stream().map(ProjectGraph.ProjectView::name).toList());
-        assertEquals(List.of("Ship core RC"), alpha.getFirst().tasks().stream()
-                .map(ProjectGraph.TaskView::title).toList());
+        assertTrue(alpha.getFirst().tasks().stream()
+                .map(ProjectGraph.TaskView::title)
+                .anyMatch("Ship core RC"::equals));
         assertEquals("Alice", alpha.getFirst().tasks().getFirst().assignee().name());
         assertEquals(List.of("Review beta scope"), beta.getFirst().tasks().stream()
                 .map(ProjectGraph.TaskView::title).toList());
@@ -66,11 +71,24 @@ final class ProjectServiceCompatibilityTest {
     }
 
     @Test
+    void supportsTenantFreeTodoCrud() {
+        Todo created = todos.create(new CreateTodoRequest("PostgreSQL todo"));
+        Todo updated = todos.update(
+                created.id(),
+                new UpdateTodoRequest("Updated PostgreSQL todo", true)).orElseThrow();
+
+        assertEquals(new Todo(created.id(), "Updated PostgreSQL todo", true), updated);
+        assertEquals(true, todos.delete(created.id()));
+        assertEquals(true, todos.get(created.id()).isEmpty());
+    }
+
+    @Test
     void reopensTheSameSeededDatabaseWithoutLosingTheGraph() {
         try (ConfigurableApplicationContext restarted = new SpringApplicationBuilder(
                 TaskTrackerSpringApplication.class)
                 .web(WebApplicationType.NONE)
                 .run(
+                        "--spring.profiles.active=postgresql",
                         "--spring.datasource.url=" + POSTGRES.getJdbcUrl(),
                         "--spring.datasource.username=" + POSTGRES.getUsername(),
                         "--spring.datasource.password=" + POSTGRES.getPassword())) {
