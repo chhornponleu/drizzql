@@ -93,11 +93,10 @@ record Task(long id, String title) {}
 
 Drizzql db = new Drizzql(dataSource, Dialects.SQLITE);
 
-List<Task> tasks = db.select(
-        Select.from(Tasks.TASKS)
-                .select(Tasks.ID, Tasks.TITLE)
-                .where(Tasks.TITLE.like("release%")),
-        Task.class);
+List<Task> tasks = db.select(Tasks.TASKS)
+        .select(Tasks.ID, Tasks.TITLE)
+        .where(Tasks.TITLE.like("release%"))
+        .list(Task.class);
 ```
 
 Standalone operations borrow and release one connection. A transaction callback

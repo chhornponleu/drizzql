@@ -1,11 +1,10 @@
 package dev.drizzql.demo.spring;
 
 import dev.drizzql.jdbc.Drizzql;
+import dev.drizzql.jdbc.TableUpdate;
 import dev.drizzql.jdbc.Transaction;
-import dev.drizzql.query.Delete;
 import dev.drizzql.query.Insert;
 import dev.drizzql.query.Select;
-import dev.drizzql.query.Update;
 import dev.drizzql.relation.RelationResult;
 import java.util.List;
 import java.util.Optional;
@@ -51,14 +50,14 @@ public class TodoService {
         }
         String title = request.title() == null ? null : requiredText(request.title(), "Todo title");
         return db.transaction(tx -> {
-            Update update = Update.table(Schema.Todos.TABLE);
+            TableUpdate update = tx.update(Schema.Todos.TABLE);
             if (title != null) {
                 update = update.set(Schema.Todos.TITLE, title);
             }
             if (request.completed() != null) {
                 update = update.set(Schema.Todos.COMPLETED, request.completed());
             }
-            if (tx.update(update.where(Schema.Todos.ID.eq(todoId))) == 0) {
+            if (update.where(Schema.Todos.ID.eq(todoId)) == 0) {
                 return Optional.empty();
             }
             return find(tx, todoId);
@@ -86,7 +85,7 @@ public class TodoService {
 
     @Transactional
     public boolean delete(long todoId) {
-        return db.delete(Delete.from(Schema.Todos.TABLE).where(Schema.Todos.ID.eq(todoId))) > 0;
+        return db.delete(Schema.Todos.TABLE).where(Schema.Todos.ID.eq(todoId)) > 0;
     }
 
     private Optional<Todo> find(Transaction tx, long todoId) {

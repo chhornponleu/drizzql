@@ -10,6 +10,28 @@ Drizzql builders are immutable: each method returns the next builder state.
 
 ## Select
 
+Start from a table when the query will be executed immediately:
+
+```java
+List<TaskRow> tasks = db.select(Tasks.TASKS)
+        .select(Tasks.ID, Tasks.TITLE)
+        .where(
+                Tasks.STATUS.eq(TaskStatus.OPEN)
+                        .and(Tasks.TITLE.like("release%")))
+        .orderBy(Tasks.ID.asc())
+        .limit(50)
+        .offset(0)
+        .list(TaskRow.class);
+```
+
+`list(...)` is the terminal operation. It accepts either a record class or a
+`RowMapper`. The same fluent `select(table)` form is available on a
+transaction handle. If no projections are added, `list(...)` selects every
+column from the root table.
+
+Use an explicit `Select` when the query should be rendered, reused, or passed
+to another component:
+
 ```java
 Select tasks = Select.from(Tasks.TASKS)
         .select(Tasks.ID, Tasks.TITLE)
@@ -19,6 +41,8 @@ Select tasks = Select.from(Tasks.TASKS)
         .orderBy(Tasks.ID.asc())
         .limit(50)
         .offset(0);
+
+List<TaskRow> rows = db.select(tasks, TaskRow.class);
 ```
 
 Supported expression operations include typed equality, inequality,
@@ -140,18 +164,31 @@ columns. Dialect support is checked before JDBC is called.
 Updates and deletes require an explicit `where(...)` condition:
 
 ```java
-int changed = db.update(
-        Update.table(Tasks.TASKS)
-                .set(Tasks.TITLE, "Done")
-                .where(Tasks.ID.eq(1L)));
+int changed = db.update(Tasks.TASKS)
+        .set(Tasks.TITLE, "Done")
+        .where(Tasks.ID.eq(1L));
 
-int deleted = db.delete(
-        Delete.from(Tasks.TASKS)
-                .where(Tasks.ID.eq(1L)));
+int deleted = db.delete(Tasks.TASKS)
+        .where(Tasks.ID.eq(1L));
 ```
 
 Assignments retain column types at compile time. Assigning a `String` to a
 numeric column does not compile.
+
+The table-first form executes when `where(...)` is called. Use the explicit
+immutable query forms when the statement must be rendered, reused, or passed
+to a helper:
+
+```java
+Update update = Update.table(Tasks.TASKS)
+        .set(Tasks.TITLE, "Done")
+        .where(Tasks.ID.eq(1L));
+
+int changed = db.update(update);
+```
+
+The same table-first overloads are available on a transaction handle as
+`tx.update(table)` and `tx.delete(table)`.
 
 ## Render only
 

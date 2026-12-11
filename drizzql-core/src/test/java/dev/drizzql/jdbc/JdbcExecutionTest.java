@@ -7,9 +7,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import dev.drizzql.query.Insert;
 import dev.drizzql.query.Bind;
-import dev.drizzql.query.Delete;
 import dev.drizzql.query.Select;
-import dev.drizzql.query.Update;
 import dev.drizzql.schema.Column;
 import dev.drizzql.schema.ComparableColumn;
 import dev.drizzql.schema.StringColumn;
@@ -72,22 +70,25 @@ final class JdbcExecutionTest {
                         .generatedKey(TaskRows.ID),
                 TaskRows.ID);
 
-        List<TaskRead> rows = db.select(
-                Select.from(TaskRows.TABLE)
-                        .select(TaskRows.TITLE)
-                        .select(TaskRows.ID)
-                        .select(TaskRows.STATUS)
-                        .select(TaskRows.EXTERNAL_ID.as("externalId"))
-                        .select(TaskRows.CREATED_AT.as("createdAt")),
-                Records.mapper(TaskRead.class));
+        List<TaskRead> rows = db.select(TaskRows.TABLE)
+                .select(TaskRows.TITLE)
+                .select(TaskRows.ID)
+                .select(TaskRows.STATUS)
+                .select(TaskRows.EXTERNAL_ID.as("externalId"))
+                .select(TaskRows.CREATED_AT.as("createdAt"))
+                .list(TaskRead.class);
 
         assertEquals(List.of(new TaskRead("typed", id, TaskStatus.ACTIVE, externalId, createdAt)), rows);
-        assertEquals(1, db.update(Update.table(TaskRows.TABLE)
+        assertEquals(1, db.update(TaskRows.TABLE)
                 .set(TaskRows.TITLE, "updated")
-                .where(TaskRows.ID.eq(id))));
+                .where(TaskRows.ID.eq(id)));
         assertEquals("updated", db.select(
                         Select.from(TaskRows.TABLE).select(TaskRows.TITLE).where(TaskRows.ID.eq(id)),
                         (row, rowNumber) -> row.get(TaskRows.TITLE))
+                .getFirst());
+        assertEquals("updated", db.select(TaskRows.TABLE)
+                .where(TaskRows.ID.eq(id))
+                .list((row, rowNumber) -> row.get(TaskRows.TITLE))
                 .getFirst());
     }
 
@@ -251,15 +252,15 @@ final class JdbcExecutionTest {
                     TaskRows.ID);
             tx.transaction(nested -> {
                 nested.insertGeneratedKey(insert("nested"), TaskRows.ID);
-                nested.update(Update.table(TaskRows.TABLE)
-                        .set(TaskRows.TITLE, "updated").where(TaskRows.ID.eq(inserted)));
+                nested.update(TaskRows.TABLE)
+                        .set(TaskRows.TITLE, "updated").where(TaskRows.ID.eq(inserted));
                 return null;
             });
             return inserted;
         });
         logged.select(Select.from(TaskRows.TABLE).select(TaskRows.TITLE).where(TaskRows.ID.eq(id)),
                 (row, rowNumber) -> row.get(TaskRows.TITLE));
-        logged.delete(Delete.from(TaskRows.TABLE).where(TaskRows.ID.eq(id)));
+        logged.delete(TaskRows.TABLE).where(TaskRows.ID.eq(id));
         assertThrows(DataAccessException.class, () -> logged.select(
                 Select.from(MissingTable.TABLE).select(MissingTable.ID), (row, rowNumber) -> row.valueAt(0)));
 

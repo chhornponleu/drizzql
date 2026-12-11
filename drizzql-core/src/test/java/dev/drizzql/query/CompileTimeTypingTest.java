@@ -69,6 +69,60 @@ final class CompileTimeTypingTest {
     }
 
     @Test
+    void tableFirstAssignmentRetainsColumnTypes() throws Exception {
+        assertTrue(compile("""
+                import dev.drizzql.jdbc.Drizzql;
+                %s
+                final class Valid {
+                  static int query(Drizzql db) {
+                    return db.update(Task.TableDef.TASKS)
+                      .set(Task.TableDef.TASKS.id, 1L)
+                      .where(Task.TableDef.TASKS.id.eq(1L));
+                  }
+                }
+                """.formatted(TABLE)));
+        assertFalse(compile("""
+                import dev.drizzql.jdbc.Drizzql;
+                %s
+                final class InvalidAssignment {
+                  static void query(Drizzql db) {
+                    db.update(Task.TableDef.TASKS)
+                      .set(Task.TableDef.TASKS.id, "wrong");
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    @Test
+    void tableFirstSelectRetainsProjectionAndConditionTypes() throws Exception {
+        assertTrue(compile("""
+                import dev.drizzql.jdbc.Drizzql;
+                import java.util.List;
+                %s
+                record TaskRow(long id, String title) {}
+                final class Valid {
+                  static List<TaskRow> query(Drizzql db) {
+                    return db.select(Task.TableDef.TASKS)
+                      .select(Task.TableDef.TASKS.id, Task.TableDef.TASKS.title)
+                      .where(Task.TableDef.TASKS.id.eq(1L))
+                      .list(TaskRow.class);
+                  }
+                }
+                """.formatted(TABLE)));
+        assertFalse(compile("""
+                import dev.drizzql.jdbc.Drizzql;
+                %s
+                final class InvalidLike {
+                  static void query(Drizzql db) {
+                    db.select(Task.TableDef.TASKS)
+                      .select(Task.TableDef.TASKS.id)
+                      .where(Task.TableDef.TASKS.id.like("1%%"));
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    @Test
     void relationDescriptorsCheckParentAndNestedRecordTypes() throws Exception {
         String declarations = """
                 import dev.drizzql.relation.*;

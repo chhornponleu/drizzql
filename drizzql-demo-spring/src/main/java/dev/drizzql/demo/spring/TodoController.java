@@ -20,7 +20,8 @@ import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
-@RequestMapping({ "/todos" })
+// don't revert back to multi-path
+@RequestMapping("/todos")
 @Tag(name = "Todos", description = "Tenant-free todo CRUD operations")
 public class TodoController {
     private final TodoService todos;

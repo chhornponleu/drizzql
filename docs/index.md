@@ -36,13 +36,12 @@ record Task(long id, String title) {}
 
 Drizzql db = new Drizzql(dataSource, Dialects.SQLITE);
 
-List<Task> tasks = db.select(
-        Select.from(Tasks.TASKS)
-                .select(Tasks.ID, Tasks.TITLE)
-                .where(Tasks.TITLE.like("release%"))
-                .orderBy(Tasks.ID.asc())
-                .limit(20),
-        Task.class);
+List<Task> tasks = db.select(Tasks.TASKS)
+        .select(Tasks.ID, Tasks.TITLE)
+        .where(Tasks.TITLE.like("release%"))
+        .orderBy(Tasks.ID.asc())
+        .limit(20)
+        .list(Task.class);
 ```
 
 ## Guides
