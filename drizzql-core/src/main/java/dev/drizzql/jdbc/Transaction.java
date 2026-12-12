@@ -5,7 +5,6 @@ import dev.drizzql.query.Insert;
 import dev.drizzql.query.Select;
 import dev.drizzql.query.Update;
 import dev.drizzql.schema.Column;
-import dev.drizzql.schema.Table;
 import dev.drizzql.relation.QueryExecutor;
 import java.util.Arrays;
 import java.util.List;
@@ -16,10 +15,6 @@ public interface Transaction extends QueryExecutor {
 
     default <T> List<T> select(Select query, Class<T> rowClass) {
         return select(query, Records.mapper(rowClass));
-    }
-
-    default TableSelect select(Table table) {
-        return new TableSelect(table, this::select);
     }
 
     <T> List<T> insertReturning(Insert query, RowMapper<T> mapper);
@@ -40,6 +35,12 @@ public interface Transaction extends QueryExecutor {
 
     int update(Update query);
 
+    <T> List<T> updateReturning(Update query, RowMapper<T> mapper);
+
+    default <T> List<T> updateReturning(Update query, Class<T> rowClass) {
+        return updateReturning(query, Records.mapper(rowClass));
+    }
+
     default int[] updateBatch(List<Update> queries) {
         List<Update> batch = List.copyOf(Objects.requireNonNull(queries, "queries"));
         int[] counts = new int[batch.size()];
@@ -53,14 +54,12 @@ public interface Transaction extends QueryExecutor {
         return updateBatch(Arrays.asList(Objects.requireNonNull(queries, "queries")));
     }
 
-    default TableUpdate update(Table table) {
-        return new TableUpdate(table, this::update);
-    }
-
     int delete(Delete query);
 
-    default TableDelete delete(Table table) {
-        return new TableDelete(table, this::delete);
+    <T> List<T> deleteReturning(Delete query, RowMapper<T> mapper);
+
+    default <T> List<T> deleteReturning(Delete query, Class<T> rowClass) {
+        return deleteReturning(query, Records.mapper(rowClass));
     }
 
     int insert(Insert query);

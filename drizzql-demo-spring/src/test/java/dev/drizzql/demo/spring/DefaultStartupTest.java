@@ -109,7 +109,7 @@ final class DefaultStartupTest {
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.todoId").value(todoId))
                 .andExpect(jsonPath("$.body").value("First note"));
-        mvc.perform(post("/todo/" + todoId + "/notes")
+        mvc.perform(post("/todos/" + todoId + "/notes")
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"body":"Second note"}
@@ -128,14 +128,14 @@ final class DefaultStartupTest {
                                 """))
                 .andExpect(status().isNotFound());
 
-        mvc.perform(get("/todo/" + todoId))
+        mvc.perform(get("/todos/" + todoId))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(todoId))
                 .andExpect(jsonPath("$.title").value("Write usage docs"))
                 .andExpect(jsonPath("$.notes[0].body").value("First note"))
                 .andExpect(jsonPath("$.notes[1].body").value("Second note"));
 
-        mvc.perform(post("/todo/" + todoId)
+        mvc.perform(post("/todos/" + todoId)
                         .contentType(MediaType.APPLICATION_JSON)
                         .content("""
                                 {"completed":true}

@@ -1,5 +1,7 @@
 package dev.drizzql.relation;
 
+import dev.drizzql.jdbc.Records;
+import dev.drizzql.jdbc.RowMapper;
 import dev.drizzql.query.Select;
 import java.util.ArrayList;
 import java.util.List;
@@ -14,7 +16,8 @@ public final class RelationEdge<P, C> {
     private final Function<P, RowKey> parentKey;
     private final Select childQuery;
     private final Class<C> childClass;
-    private final Relation<P, C> descriptor;
+    private final RowMapper<C> childMapper;
+    private final RelationDescriptor<P, C> descriptor;
     private final List<RelationEdge<C, ?>> relations = new ArrayList<>();
 
     RelationEdge(
@@ -23,7 +26,8 @@ public final class RelationEdge<P, C> {
             Function<P, RowKey> parentKey,
             Select childQuery,
             Class<C> childClass) {
-        this(loader, relationship, parentKey, childQuery, childClass, null);
+        this(loader, relationship, parentKey, childQuery,
+                Records.mapper(childClass), childClass, null);
     }
 
     RelationEdge(
@@ -32,12 +36,25 @@ public final class RelationEdge<P, C> {
             Function<P, RowKey> parentKey,
             Select childQuery,
             Class<C> childClass,
-            Relation<P, C> descriptor) {
+            RelationDescriptor<P, C> descriptor) {
+        this(loader, relationship, parentKey, childQuery,
+                Records.mapper(childClass), childClass, descriptor);
+    }
+
+    RelationEdge(
+            RelationLoader loader,
+            Relationship relationship,
+            Function<P, RowKey> parentKey,
+            Select childQuery,
+            RowMapper<C> childMapper,
+            Class<C> childClass,
+            RelationDescriptor<P, C> descriptor) {
         this.loader = Objects.requireNonNull(loader, "loader");
         this.relationship = Objects.requireNonNull(relationship, "relationship");
         this.parentKey = Objects.requireNonNull(parentKey, "parentKey");
         this.childQuery = Objects.requireNonNull(childQuery, "childQuery");
         this.childClass = Objects.requireNonNull(childClass, "childClass");
+        this.childMapper = Objects.requireNonNull(childMapper, "childMapper");
         this.descriptor = descriptor;
     }
 
@@ -67,6 +84,25 @@ public final class RelationEdge<P, C> {
         return edge;
     }
 
+    public <N> RelationEdge<C, N> with(
+            Relationship relationship,
+            Function<C, RowKey> childKey,
+            Select childQuery,
+            RowMapper<N> childMapper,
+            Class<N> childClass,
+            RelationDescriptor<C, N> descriptor) {
+        RelationEdge<C, N> edge = new RelationEdge<>(
+                loader,
+                relationship,
+                childKey,
+                childQuery,
+                Objects.requireNonNull(childMapper, "childMapper"),
+                Objects.requireNonNull(childClass, "childClass"),
+                Objects.requireNonNull(descriptor, "descriptor"));
+        relations.add(edge);
+        return edge;
+    }
+
     public Class<C> childClass() {
         return childClass;
     }
@@ -90,7 +126,7 @@ public final class RelationEdge<P, C> {
         return this;
     }
 
-    Relation<P, C> descriptor() {
+    RelationDescriptor<P, C> descriptor() {
         return descriptor;
     }
 
@@ -102,7 +138,7 @@ public final class RelationEdge<P, C> {
                 parents,
                 parentKey,
                 childQuery,
-                childClass);
+                childMapper);
         loaded.put(this, children);
         List<C> childRows = parents.stream()
                 .flatMap(parent -> children.children(parent).stream())

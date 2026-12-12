@@ -129,4 +129,102 @@ final class SqlRendererTest {
         assertTrue(rendered.requestsGeneratedKey());
         assertEquals(Tasks.ID, rendered.generatedKey());
     }
+
+    @Test
+    void rendersMultiRowInsertWithOrderedBindsAndReturning() {
+        RenderedQuery rendered = Insert.into(Tasks.TASKS)
+                .values(
+                        Insert.row()
+                                .set(Tasks.ID, 1L)
+                                .set(Tasks.TITLE, "one"),
+                        Insert.row()
+                                .set(Tasks.ID, 2L)
+                                .set(Tasks.TITLE, "two"))
+                .returning(Tasks.ID, Tasks.TITLE)
+                .render(Dialects.POSTGRESQL);
+
+        assertEquals(
+                "INSERT INTO \"tasks\" (\"id\", \"title\") VALUES (?, ?), (?, ?) "
+                        + "RETURNING \"id\", \"title\"",
+                rendered.sql());
+        assertEquals(List.of(1L, "one", 2L, "two"),
+                rendered.binds().stream().map(Bind::value).toList());
+    }
+
+    @Test
+    void rendersConflictUpdatesForEachDialect() {
+        Insert onConflict = Insert.into(Tasks.TASKS)
+                .set(Tasks.ID, 7L)
+                .set(Tasks.TITLE, "incoming")
+                .onConflictDoUpdate(ConflictUpdate.target(Tasks.ID)
+                        .set(Tasks.TITLE, Tasks.TITLE.excluded()));
+
+        String expected = "INSERT INTO \"tasks\" (\"id\", \"title\") VALUES (?, ?) "
+                + "ON CONFLICT (\"id\") DO UPDATE SET \"title\" = excluded.\"title\"";
+        assertEquals(expected, onConflict.render(Dialects.POSTGRESQL).sql());
+        assertEquals(expected, onConflict.render(Dialects.SQLITE).sql());
+        assertThrows(UnsupportedDialectFeatureException.class,
+                () -> onConflict.render(Dialects.MYSQL_84));
+
+        RenderedQuery duplicateKey = Insert.into(Tasks.TASKS)
+                .set(Tasks.ID, 7L)
+                .set(Tasks.TITLE, "incoming")
+                .onDuplicateKeyUpdate(ConflictUpdate.any()
+                        .set(Tasks.TITLE, Tasks.TITLE.excluded()))
+                .render(Dialects.MYSQL_84);
+        assertEquals(
+                "INSERT INTO `tasks` (`id`, `title`) VALUES (?, ?) "
+                        + "ON DUPLICATE KEY UPDATE `title` = VALUES(`title`)",
+                duplicateKey.sql());
+        assertEquals(List.of(7L, "incoming"),
+                duplicateKey.binds().stream().map(Bind::value).toList());
+    }
+
+    @Test
+    void rendersConflictUpdateLiteralsDoNothingAndValidatesShape() {
+        RenderedQuery update = Insert.into(Tasks.TASKS)
+                .set(Tasks.ID, 7L)
+                .set(Tasks.TITLE, "incoming")
+                .onConflictDoUpdate(ConflictUpdate.target(Tasks.ID)
+                        .set(Tasks.TITLE, "stored")
+                        .where(Tasks.ID.eq(7L)))
+                .render(Dialects.POSTGRESQL);
+        assertEquals(
+                "INSERT INTO \"tasks\" (\"id\", \"title\") VALUES (?, ?) "
+                        + "ON CONFLICT (\"id\") DO UPDATE SET \"title\" = ? "
+                        + "WHERE \"tasks\".\"id\" = ?",
+                update.sql());
+        assertEquals(List.of(7L, "incoming", "stored", 7L),
+                update.binds().stream().map(Bind::value).toList());
+
+        assertEquals(
+                "INSERT INTO \"tasks\" (\"id\", \"title\") VALUES (?, ?) "
+                        + "ON CONFLICT (\"id\") DO NOTHING",
+                Insert.into(Tasks.TASKS)
+                        .set(Tasks.ID, 7L)
+                        .set(Tasks.TITLE, "incoming")
+                        .onConflictDoNothing(Tasks.ID)
+                        .render(Dialects.SQLITE)
+                        .sql());
+
+        assertThrows(IllegalArgumentException.class, () ->
+                Insert.into(Tasks.TASKS)
+                        .values(
+                                Insert.row().set(Tasks.ID, 1L).set(Tasks.TITLE, "one"),
+                                Insert.row().set(Tasks.TITLE, "two").set(Tasks.ID, 2L))
+                        .render(Dialects.SQLITE));
+        assertThrows(IllegalArgumentException.class, () ->
+                Insert.into(Tasks.TASKS)
+                        .values(
+                                Insert.row().set(Tasks.ID, 1L).set(Tasks.TITLE, "one"),
+                                Insert.row().set(Tasks.ID, 2L).set(Tasks.TITLE, "two"))
+                        .generatedKey(Tasks.ID)
+                        .render(Dialects.SQLITE));
+        assertThrows(UnsupportedDialectFeatureException.class, () ->
+                Insert.into(Tasks.TASKS)
+                        .set(Tasks.TITLE, "one")
+                        .onConflictDoNothing()
+                        .generatedKey(Tasks.ID)
+                        .render(Dialects.SQLITE));
+    }
 }

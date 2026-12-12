@@ -1,8 +1,11 @@
 package dev.drizzql.examples;
 
+import dev.drizzql.jdbc.Drizzql;
 import dev.drizzql.query.RenderedQuery;
 import dev.drizzql.query.Select;
+import dev.drizzql.repository.DrizzqlRepository;
 import dev.drizzql.schema.ComparableColumn;
+import dev.drizzql.schema.Key;
 import dev.drizzql.schema.StringColumn;
 import dev.drizzql.schema.Table;
 import dev.drizzql.sql.Dialects;
@@ -25,13 +28,25 @@ public final class CoreQuickstart {
         static final Tasks TASKS = new Tasks();
         static final ComparableColumn<Long> ID = TASKS.id;
         static final StringColumn TITLE = TASKS.title;
+        static final Key PRIMARY_KEY = TASKS.key;
         private final ComparableColumn<Long> id;
         private final StringColumn title;
+        private final Key key;
 
         Tasks() {
             super("tasks");
-            id = bigintColumn("id", false);
+            id = generatedBigintColumn("id");
             title = varcharColumn("title", false);
+            key = primaryKey(id);
+        }
+    }
+
+    record Task(long id, String title) {
+    }
+
+    static final class TaskRepository extends DrizzqlRepository<Task> {
+        TaskRepository(Drizzql db) {
+            super(db, Tasks.TASKS);
         }
     }
 }

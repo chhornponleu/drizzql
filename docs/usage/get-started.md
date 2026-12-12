@@ -9,8 +9,8 @@ permalink: /usage/get-started/
 ## Requirements
 
 - Java 21
-- A Maven build
 - A JDBC driver for PostgreSQL, MySQL, or SQLite
+- A `DataSource`
 
 Add the core artifact:
 
@@ -22,13 +22,10 @@ Add the core artifact:
 </dependency>
 ```
 
-Add the driver for the engine you run. Drizzql does not install a JDBC driver
-or open a connection for you.
+## Declare the schema
 
-## Declare a table
-
-A table owns its columns. Publish static references for the declaration style
-used throughout an application:
+Schema classes describe physical database structure and retain typed column
+references:
 
 ```java
 import dev.drizzql.schema.ComparableColumn;
@@ -37,97 +34,114 @@ import dev.drizzql.schema.StringColumn;
 import dev.drizzql.schema.Table;
 
 public final class Tasks extends Table {
-    public static final Tasks TASKS = new Tasks();
-    public static final ComparableColumn<Long> ID = TASKS.id;
-    public static final StringColumn TITLE = TASKS.title;
-    public static final Key PRIMARY_KEY = Key.of(ID);
+    public static final Tasks TABLE = new Tasks();
+    public static final ComparableColumn<Long> ID = TABLE.id;
+    public static final StringColumn TITLE = TABLE.title;
+    public static final Key PRIMARY_KEY = TABLE.key;
 
     private final ComparableColumn<Long> id;
     private final StringColumn title;
+    private final Key key;
 
     private Tasks() {
         super("tasks");
-        id = bigintColumn("id", false);
+        id = generatedBigintColumn("id");
         title = varcharColumn("title", false);
+        key = primaryKey(id);
     }
 }
 ```
 
-The Java type, SQL storage type, owning table reference, and nullability are
-kept on each column. This is why numeric columns do not expose string-only
-operations such as `like`.
+`generatedBigintColumn(...)` records an identity-generated value and
+`primaryKey(...)` records its ordered key. Both are used by repository inserts
+and entity updates.
 
-## Render SQL
+## Define an entity and repository
+
+Records and JavaBeans are supported. A record is the concise default:
 
 ```java
-import dev.drizzql.query.RenderedQuery;
-import dev.drizzql.query.Select;
-import dev.drizzql.sql.Dialects;
+record Task(long id, String title) {
+}
 
-RenderedQuery query = Select.from(Tasks.TASKS)
-        .select(Tasks.ID, Tasks.TITLE)
+final class TaskRepository extends DrizzqlRepository<Task> {
+    TaskRepository(Drizzql db) {
+        super(db, Tasks.TABLE);
+    }
+}
+```
+
+The repository binds one entity type to one table. Column names match entity
+properties after removing underscores and comparing case-insensitively:
+`created_at` matches `createdAt`.
+
+## Execute ordinary CRUD
+
+```java
+Drizzql db = new Drizzql(dataSource, Dialects.SQLITE);
+TaskRepository tasks = new TaskRepository(db);
+
+Task created = tasks.insert(new Task(0, "First release")).returning();
+
+Optional<Task> found = tasks.findByKey(created.id());
+
+int changed = tasks.update()
+        .set(Tasks.TITLE, "Release candidate")
+        .where(Tasks.ID.eq(created.id()))
+        .execute();
+
+List<Task> page = tasks.select()
         .where(Tasks.TITLE.like("release%"))
         .orderBy(Tasks.ID.asc())
         .limit(20)
-        .render(Dialects.SQLITE);
+        .list();
 
-String sql = query.sql();
-List<?> values = query.binds().stream()
-        .map(bind -> bind.value())
-        .toList();
+int deleted = tasks.delete()
+        .where(Tasks.ID.eq(created.id()))
+        .execute();
 ```
 
-Rendering does not execute anything. It produces SQL and ordered bind
-descriptors. The descriptors retain Java and SQL types, including for SQL
-`NULL`.
-
-## Execute a query
-
-Create a `Drizzql` instance with a `DataSource` and one dialect:
+Standalone operations borrow and release one connection. Use an explicit
+transaction for multiple operations:
 
 ```java
-import dev.drizzql.jdbc.Drizzql;
-import dev.drizzql.sql.Dialects;
+Task created = db.transaction(tx ->
+        tasks.using(tx)
+                .insert(new Task(0, "Atomic task"))
+                .returning());
+```
 
-record Task(long id, String title) {}
+## Dialect-specific insert results
 
-Drizzql db = new Drizzql(dataSource, Dialects.SQLITE);
+PostgreSQL and SQLite support returned rows:
 
-List<Task> tasks = db.select(Tasks.TASKS)
+```java
+Task created = tasks.insert(new Task(0, "Task")).returning();
+```
+
+MySQL 8.4 uses its separate generated-key operation:
+
+```java
+long id = tasks.insert(new Task(0, "Task")).generatedKey();
+```
+
+Unsupported returning requests fail before JDBC writes. No repository method
+silently performs a follow-up select.
+
+## Advanced SQL
+
+Repositories are the default for entity CRUD. Use immutable query objects when
+a statement is not naturally owned by one entity, must be rendered, or uses an
+advanced projection:
+
+```java
+Select query = Select.from(Tasks.TABLE)
         .select(Tasks.ID, Tasks.TITLE)
-        .where(Tasks.TITLE.like("release%"))
-        .list(Task.class);
+        .where(Tasks.TITLE.like("release%"));
+
+RenderedQuery rendered = query.render(Dialects.SQLITE);
+List<Task> rows = db.select(query, Task.class);
 ```
 
-Standalone operations borrow and release one connection. A transaction callback
-owns one connection until the callback completes:
-
-```java
-Task task = db.transaction(tx -> {
-    return tx.insertReturning(
-                    Insert.into(Tasks.TASKS)
-                            .set(Tasks.TITLE, "First release")
-                            .returning(Tasks.ID, Tasks.TITLE),
-                    Task.class)
-            .getFirst();
-});
-```
-
-The `Class<T>` overload is the concise record-mapping form. Drizzql still
-discovers and maps record components internally; Java needs `Task.class` to
-know the result type at runtime. A custom `RowMapper` remains available for
-non-record or specialized mappings.
-
-`RETURNING` is supported for PostgreSQL and SQLite. MySQL 8.4 continues to use
-the separate generated-key operation:
-
-```java
-long id = tx.insertGeneratedKey(
-        Insert.into(Tasks.TASKS)
-                .set(Tasks.TITLE, "First release")
-                .generatedKey(Tasks.ID),
-        Tasks.ID);
-```
-
-Next: [schema](schema.md), [query data](query-data.md), or
-[database connections](database-connections.md).
+Next: [repository](repository.md), [schema](schema.md), or
+[relations](relations.md).

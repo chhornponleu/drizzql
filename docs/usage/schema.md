@@ -6,101 +6,113 @@ permalink: /usage/schema/
 
 # Schema
 
-Schema declarations are ordinary Java classes. Drizzql uses their generic
-signatures at compile time and their table, key, and storage metadata at run
-time.
+Schema declarations are ordinary Java classes. They describe physical tables
+and expose typed references. Entity mapping and CRUD belong in
+[repositories](repository.md).
 
 ## Columns
 
-Extend `Table` and create columns in the constructor:
-
 ```java
 public final class Tasks extends Table {
-    public static final Tasks TASKS = new Tasks();
-    public static final ComparableColumn<Long> ID = TASKS.id;
-    public static final StringColumn TITLE = TASKS.title;
-    public static final Column<TaskStatus> STATUS = TASKS.status;
-    public static final Column<Instant> CREATED_AT = TASKS.createdAt;
+    public static final Tasks TABLE = new Tasks();
+    public static final ComparableColumn<Long> ID = TABLE.id;
+    public static final StringColumn TITLE = TABLE.title;
+    public static final Column<TaskStatus> STATUS = TABLE.status;
+    public static final Column<Instant> CREATED_AT = TABLE.createdAt;
+    public static final Key PRIMARY_KEY = TABLE.key;
 
     private final ComparableColumn<Long> id;
     private final StringColumn title;
     private final Column<TaskStatus> status;
     private final Column<Instant> createdAt;
+    private final Key key;
 
     private Tasks() {
         super("tasks");
-        id = bigintColumn("id", false);
+        id = generatedBigintColumn("id");
         title = varcharColumn("title", false);
         status = enumColumn("status", TaskStatus.class, false);
-        createdAt = timestampColumn("created_at", false);
+        createdAt = defaultedTimestampColumn("created_at");
+        key = primaryKey(id);
     }
 }
 ```
 
-The boolean passed to a column declaration is its nullability. A nullable
-column still has a typed Java value; SQL absence is represented separately
-with `isNull()` and `isNotNull()`.
+The boolean passed to a normal declaration is nullability. SQL absence is
+tested explicitly with `isNull()` and `isNotNull()`.
 
-Available helpers include booleans, small/regular/big integers, varchar,
-timestamps, UUIDs, JSONB strings, and enums. A column carries:
+Every column retains:
 
-- its exact `Table` reference;
-- its Java type;
-- its `SqlType`;
-- its column name;
-- its nullability.
+- its exact table reference;
+- Java type and `SqlType`;
+- column name and nullability;
+- whether it is identity-generated;
+- whether the database supplies a default.
 
-## Keys
+Use the generated/default helpers, or `markGenerated(column)` and
+`markDefaulted(column)` for another column type. Generated values are omitted
+from repository inserts unless the caller explicitly includes one.
 
-Use ordered `Key` values for primary, unique, and relationship keys:
+## Keys and relationships
+
+`primaryKey(...)` stores the table's ordered physical key:
 
 ```java
-Key projectKey = Key.of(Tasks.TENANT_ID, Tasks.ID);
+key = primaryKey(tenantId, id);
 ```
 
-Order matters for composite binds and relationship grouping. A `Key` requires
-all columns to belong to the same table reference.
-
-Typed relationship descriptors can live in these same schema classes; see
-[relations](relations.md) for lazy declarations and nested `with` queries.
-
-Declare a foreign key with matching source and target arity:
+Additional ordered relationship keys use `Key.of(...)`:
 
 ```java
-ForeignKey tasksProject = new ForeignKey(
-        Tasks.PROJECT_KEY,
-        Projects.PRIMARY_KEY);
+Key taskKey = Key.of(Tasks.TENANT_ID, Tasks.ID);
+Key projectKey = Key.of(Tasks.TENANT_ID, Tasks.PROJECT_ID);
+```
+
+Schema may declare the relationship's key/cardinality shape:
+
+```java
+public static final Relationship TASKS =
+        Relationship.oneToMany(Projects.PRIMARY_KEY, Tasks.PROJECT_KEY);
+```
+
+Schema does not contain child projections, ordering, mapping, or service
+filters. Those choices belong to `RepositoryRelation`; see
+[relations](relations.md).
+
+Foreign keys retain matching arity:
+
+```java
+ForeignKey tasksProject =
+        new ForeignKey(Tasks.PROJECT_KEY, Projects.PRIMARY_KEY);
 ```
 
 ## Aliases
 
-`Table.as(...)` creates a distinct table reference. Rebind original columns to
-the alias before using them:
+`Table.as(...)` creates a distinct table identity. Rebind columns before using
+them:
 
 ```java
-Table assigned = Tasks.TASKS.as("assigned_task");
+Table assigned = Tasks.TABLE.as("assigned_task");
 Column<Long> assignedId = assigned.column(Tasks.ID);
 
-Select query = Select.from(Tasks.TASKS)
-        .innerJoin(
-                assigned,
-                Tasks.ID.eq(assignedId))
+Select query = Select.from(Tasks.TABLE)
+        .innerJoin(assigned, Tasks.ID.eq(assignedId))
         .select(Tasks.ID, assignedId);
 ```
 
-Using an unbound alias column is rejected while rendering the query rather
-than reaching JDBC.
+Aliases retain generated/default and primary-key metadata, but repositories are
+bound to original tables rather than aliases.
 
 ## Dialect model
 
-Choose one renderer/executor dialect from `Dialects`:
+Choose one dialect for the executor:
 
 - `Dialects.POSTGRESQL`
 - `Dialects.MYSQL_84`
 - `Dialects.SQLITE`
 
-Dialect capabilities control identifier quoting, pagination, returned rows,
-generated-key behavior, and bind limits. Unsupported requests fail during
-rendering, before a write executes.
+Dialect capabilities cover identifier quoting, pagination, returned rows,
+generated keys, bind limits, and conflict syntax. Unsupported requests fail
+during rendering, before a write executes.
 
-Next: [query data](query-data.md) or [relations](relations.md).
+Next: [repository](repository.md) or [query data](query-data.md).

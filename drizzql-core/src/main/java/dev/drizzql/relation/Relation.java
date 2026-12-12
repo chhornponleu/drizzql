@@ -7,7 +7,7 @@ import java.util.function.Supplier;
 /**
  * A typed, lazily resolved relationship and its default target projection.
  */
-public final class Relation<P, C> {
+public final class Relation<P, C> implements RelationDescriptor<P, C> {
     private final Supplier<Relationship> relationship;
     private final Supplier<Select> query;
     private final Class<C> targetClass;

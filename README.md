@@ -9,6 +9,7 @@ Start with the [usage guide](docs/usage/README.md):
 
 - [Get started](docs/usage/get-started.md)
 - [Schema](docs/usage/schema.md)
+- [Repository](docs/usage/repository.md)
 - [Relations](docs/usage/relations.md)
 - [Database connections](docs/usage/database-connections.md)
 - [Query data](docs/usage/query-data.md)
@@ -28,39 +29,51 @@ The default suite runs unit, compilation, renderer, and SQLite tests. Real
 PostgreSQL and MySQL compatibility checks are isolated behind the
 `compatibility` Maven profile.
 
-## First typed query
+## First repository
 
 ```java
 final class Tasks extends Table {
-    static final Tasks TASKS = new Tasks();
-    static final ComparableColumn<Long> ID = TASKS.id;
-    static final StringColumn TITLE = TASKS.title;
+    static final Tasks TABLE = new Tasks();
+    static final ComparableColumn<Long> ID = TABLE.id;
+    static final StringColumn TITLE = TABLE.title;
+    static final Key PRIMARY_KEY = TABLE.key;
 
     private final ComparableColumn<Long> id;
     private final StringColumn title;
+    private final Key key;
 
     Tasks() {
         super("tasks");
-        id = bigintColumn("id", false);
+        id = generatedBigintColumn("id");
         title = varcharColumn("title", false);
+        key = primaryKey(id);
     }
 }
 
-RenderedQuery query = Select.from(Tasks.TASKS)
-        .select(Tasks.ID, Tasks.TITLE)
+record Task(long id, String title) {}
+
+final class TaskRepository extends DrizzqlRepository<Task> {
+    TaskRepository(Drizzql db) {
+        super(db, Tasks.TABLE);
+    }
+}
+
+TaskRepository tasks = new TaskRepository(db);
+Task created = tasks.insert(new Task(0, "Release")).returning();
+List<Task> page = tasks.select()
         .where(Tasks.TITLE.like("release%"))
-        .render(Dialects.SQLITE);
+        .orderBy(Tasks.ID.asc())
+        .list();
 ```
 
 `Tasks.ID.like(...)` and assignment of a `String` to `Tasks.ID` fail Java
-compilation. `RenderedQuery` contains SQL and ordered, typed bind descriptors.
-See `quickstarts/core` for a standalone consumer POM that depends only on
-`drizzql-core`.
+compilation. Query-object execution and rendering remain available for advanced
+SQL. See [the usage guide](docs/usage/repository.md) and `quickstarts/core`.
 
 ## Modules
 
-- `drizzql-core` contains the public schema, query, JDBC, mapping, codec, and
-  relation APIs.
+- `drizzql-core` contains the public schema, repository, query, JDBC, mapping,
+  codec, and relation APIs.
 - `drizzql-spring-boot-starter` integrates with Spring-managed transactions.
 - `drizzql-kit` provides migration generation and read-only schema drift checks.
 - `drizzql-tests` contains engine fixtures and the shared compatibility TCK.
@@ -84,4 +97,3 @@ are valid release combinations. See [the compatibility matrix](docs/compatibilit
 The compatibility command requires a running Docker-compatible Testcontainers
 runtime. CI is configured with pinned Java 21, PostgreSQL 17.12, MySQL 8.4.13, and
 driver/container versions managed by the parent POM.
-# drizzql

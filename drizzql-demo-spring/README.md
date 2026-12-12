@@ -18,7 +18,7 @@ export DRIZZQL_DATABASE_PASSWORD=drizzql
 ../mvnw spring-boot:run -Dspring-boot.run.profiles=postgresql
 ```
 
-Both `/todos` and `/todo` are accepted:
+The todo API is available below `/todos`:
 
 ```bash
 curl http://localhost:8080/todos
@@ -38,7 +38,8 @@ curl -X DELETE http://localhost:8080/todos/1
 `PUT /todos/{todoId}` is also available for updates.
 Todo list and detail responses include `notes` in ID order, or an empty list.
 [`TodoService.java`](src/main/java/dev/drizzql/demo/spring/TodoService.java)
-loads them with `.with(Schema.Todos.NOTES)` in a single batched relation query.
+uses injected todo/note repositories. It loads notes with
+`.with(TodoRelations.NOTES)` in a single batched relation query.
 Deleting a todo deletes its notes.
 
 ## Query logging

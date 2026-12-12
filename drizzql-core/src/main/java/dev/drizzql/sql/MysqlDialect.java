@@ -7,7 +7,9 @@ public final class MysqlDialect implements Dialect {
             false,
             0,
             true,
-            65535);
+            65535,
+            DialectCapabilities.ConflictStyle.ON_DUPLICATE_KEY,
+            false);
 
     @Override
     public String id() {

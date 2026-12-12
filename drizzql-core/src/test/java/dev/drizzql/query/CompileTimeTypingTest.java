@@ -23,9 +23,13 @@ final class CompileTimeTypingTest {
             final class Task {
               static final class TableDef extends Table {
                 static final TableDef TASKS = new TableDef();
-                final ComparableColumn<Long> id = bigintColumn("id", false);
+                final ComparableColumn<Long> id = generatedBigintColumn("id");
                 final StringColumn title = varcharColumn("title", false);
-                private TableDef() { super("tasks"); }
+                final Key key;
+                private TableDef() {
+                  super("tasks");
+                  key = primaryKey(id);
+                }
               }
             }
             """;
@@ -69,24 +73,35 @@ final class CompileTimeTypingTest {
     }
 
     @Test
-    void tableFirstAssignmentRetainsColumnTypes() throws Exception {
+    void repositoryAssignmentRetainsColumnTypes() throws Exception {
         assertTrue(compile("""
                 import dev.drizzql.jdbc.Drizzql;
+                import dev.drizzql.repository.DrizzqlRepository;
                 %s
+                record TaskEntity(long id, String title) {}
+                final class TaskRepository extends DrizzqlRepository<TaskEntity> {
+                  TaskRepository(Drizzql db) { super(db, Task.TableDef.TASKS); }
+                }
                 final class Valid {
-                  static int query(Drizzql db) {
-                    return db.update(Task.TableDef.TASKS)
+                  static int query(TaskRepository tasks) {
+                    return tasks.update()
                       .set(Task.TableDef.TASKS.id, 1L)
-                      .where(Task.TableDef.TASKS.id.eq(1L));
+                      .where(Task.TableDef.TASKS.id.eq(1L))
+                      .execute();
                   }
                 }
                 """.formatted(TABLE)));
         assertFalse(compile("""
                 import dev.drizzql.jdbc.Drizzql;
+                import dev.drizzql.repository.DrizzqlRepository;
                 %s
+                record TaskEntity(long id, String title) {}
+                final class TaskRepository extends DrizzqlRepository<TaskEntity> {
+                  TaskRepository(Drizzql db) { super(db, Task.TableDef.TASKS); }
+                }
                 final class InvalidAssignment {
-                  static void query(Drizzql db) {
-                    db.update(Task.TableDef.TASKS)
+                  static void query(TaskRepository tasks) {
+                    tasks.update()
                       .set(Task.TableDef.TASKS.id, "wrong");
                   }
                 }
@@ -94,29 +109,77 @@ final class CompileTimeTypingTest {
     }
 
     @Test
-    void tableFirstSelectRetainsProjectionAndConditionTypes() throws Exception {
+    void multiRowAssignmentsRetainColumnTypes() throws Exception {
+        assertTrue(compile("""
+                import dev.drizzql.query.Insert;
+                %s
+                final class Valid {
+                  static Insert query() {
+                    return Insert.into(Task.TableDef.TASKS)
+                      .values(
+                        Insert.row().set(Task.TableDef.TASKS.id, 1L),
+                        Insert.row().set(Task.TableDef.TASKS.id, 2L));
+                  }
+                }
+                """.formatted(TABLE)));
+        assertFalse(compile("""
+                import dev.drizzql.query.Insert;
+                %s
+                final class InvalidRow {
+                  static Insert query() {
+                    return Insert.into(Task.TableDef.TASKS)
+                      .values(Insert.row().set(Task.TableDef.TASKS.id, "wrong"));
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    @Test
+    void repositorySelectRetainsProjectionAndConditionTypes() throws Exception {
         assertTrue(compile("""
                 import dev.drizzql.jdbc.Drizzql;
+                import dev.drizzql.repository.DrizzqlRepository;
                 import java.util.List;
                 %s
                 record TaskRow(long id, String title) {}
+                final class TaskRepository extends DrizzqlRepository<TaskRow> {
+                  TaskRepository(Drizzql db) { super(db, Task.TableDef.TASKS); }
+                }
                 final class Valid {
-                  static List<TaskRow> query(Drizzql db) {
-                    return db.select(Task.TableDef.TASKS)
+                  static List<TaskRow> query(TaskRepository tasks) {
+                    return tasks.select()
                       .select(Task.TableDef.TASKS.id, Task.TableDef.TASKS.title)
                       .where(Task.TableDef.TASKS.id.eq(1L))
-                      .list(TaskRow.class);
+                      .list();
                   }
                 }
                 """.formatted(TABLE)));
         assertFalse(compile("""
                 import dev.drizzql.jdbc.Drizzql;
+                import dev.drizzql.repository.DrizzqlRepository;
                 %s
+                record TaskRow(long id, String title) {}
+                final class TaskRepository extends DrizzqlRepository<TaskRow> {
+                  TaskRepository(Drizzql db) { super(db, Task.TableDef.TASKS); }
+                }
                 final class InvalidLike {
-                  static void query(Drizzql db) {
-                    db.select(Task.TableDef.TASKS)
+                  static void query(TaskRepository tasks) {
+                    tasks.select()
                       .select(Task.TableDef.TASKS.id)
                       .where(Task.TableDef.TASKS.id.like("1%%"));
+                  }
+                }
+                """.formatted(TABLE)));
+    }
+
+    @Test
+    void tableFirstExecutionIsNotPartOfTheApi() throws Exception {
+        assertFalse(compile("""
+                import dev.drizzql.jdbc.Drizzql;
+                %s
+                final class Removed {
+                  static Object query(Drizzql db) {
+                    return db.select(Task.TableDef.TASKS);
                   }
                 }
                 """.formatted(TABLE)));
@@ -140,6 +203,26 @@ final class CompileTimeTypingTest {
         assertTrue(compile(declarations.formatted(
                 "projects.with(tasks, edge -> edge.with(assignee));")));
         assertFalse(compile(declarations.formatted("projects.with(assignee);")));
+    }
+
+    @Test
+    void repositoryRelationRetainsParentAndTargetTypes() throws Exception {
+        String declarations = """
+                import dev.drizzql.relation.Relationship;
+                import dev.drizzql.repository.RepositoryRelation;
+                record Project(long id) {}
+                record Task(long id) {}
+                final class Example {
+                  static Relationship relationship;
+                  static %s
+                }
+                """;
+        assertTrue(compile(declarations.formatted(
+                "RepositoryRelation<Project, Task> tasks = "
+                        + "RepositoryRelation.of(Project.class, relationship, Task.class);")));
+        assertFalse(compile(declarations.formatted(
+                "RepositoryRelation<Project, Task> tasks = "
+                        + "RepositoryRelation.of(Task.class, relationship, Project.class);")));
     }
 
     private boolean compile(String source) throws IOException {

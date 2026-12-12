@@ -32,8 +32,9 @@ final class TodoServiceRelationTest {
         Flyway.configure().dataSource(raw).locations("classpath:db/migration/sqlite").load().migrate();
         AtomicInteger selects = new AtomicInteger();
         List<String> sql = new ArrayList<>();
-        TodoService service = new TodoService(new Drizzql(
-                counting(raw, selects), Dialects.SQLITE, (statement, binds) -> sql.add(statement)));
+        Drizzql db = new Drizzql(
+                counting(raw, selects), Dialects.SQLITE, (statement, binds) -> sql.add(statement));
+        TodoService service = todoService(db);
 
         assertEquals(0, service.list().size());
         assertEquals(1, selects.getAndSet(0));
@@ -100,8 +101,9 @@ final class TodoServiceRelationTest {
         }
         AtomicInteger selects = new AtomicInteger();
         List<String> sql = new ArrayList<>();
-        TodoService service = new TodoService(new Drizzql(
-                counting(raw, selects), Dialects.SQLITE, (statement, binds) -> sql.add(statement)));
+        Drizzql db = new Drizzql(
+                counting(raw, selects), Dialects.SQLITE, (statement, binds) -> sql.add(statement));
+        TodoService service = todoService(db);
 
         List<Todo> todos = service.list();
         assertEquals(1000, todos.size());
@@ -133,7 +135,7 @@ final class TodoServiceRelationTest {
         }
         Flyway.configure().dataSource(raw).locations("classpath:db/migration/sqlite").load().migrate();
 
-        TodoService service = new TodoService(new Drizzql(raw, Dialects.SQLITE));
+        TodoService service = todoService(new Drizzql(raw, Dialects.SQLITE));
         Todo todo = service.get(1).orElseThrow();
         assertEquals("existing", todo.title());
         assertEquals(java.util.List.of(), todo.notes());
@@ -160,6 +162,7 @@ final class TodoServiceRelationTest {
                                                         || statementMethod.getName().equals("execute")) {
                                                     selects.incrementAndGet();
                                                 }
+
                                                 try {
                                                     return statementMethod.invoke(statement, statementArgs);
                                                 } catch (InvocationTargetException exception) {
@@ -174,5 +177,9 @@ final class TodoServiceRelationTest {
                         });
             }
         };
+    }
+
+    private static TodoService todoService(Drizzql db) {
+        return new TodoService(new TodoRepository(db), new TodoNoteRepository(db));
     }
 }

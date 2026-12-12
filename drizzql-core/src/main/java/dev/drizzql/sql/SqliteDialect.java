@@ -7,7 +7,9 @@ public final class SqliteDialect implements Dialect {
             true,
             Integer.MAX_VALUE,
             true,
-            999);
+            999,
+            DialectCapabilities.ConflictStyle.ON_CONFLICT,
+            false);
 
     @Override
     public String id() {

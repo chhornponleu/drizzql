@@ -110,7 +110,7 @@ final class SchemaKitTest {
     @Test
     void requiresReviewBeforeAddingANonNullColumn() throws Exception {
         SchemaDefinition definition = SchemaDefinition.builder()
-                .table(NonNullKitTasks.TABLE, Key.of(NonNullKitTasks.ID))
+                .table(NonNullKitTasks.TABLE)
                 .index(
                         "kit_tasks_note_idx",
                         NonNullKitTasks.TABLE,
@@ -129,7 +129,7 @@ final class SchemaKitTest {
 
     private static SchemaDefinition nullableSchema() {
         return SchemaDefinition.builder()
-                .table(NullableKitTasks.TABLE, Key.of(NullableKitTasks.ID))
+                .table(NullableKitTasks.TABLE)
                 .index(
                         "kit_tasks_note_idx",
                         NullableKitTasks.TABLE,
@@ -156,12 +156,14 @@ final class SchemaKitTest {
         private final ComparableColumn<Long> id;
         private final StringColumn title;
         private final StringColumn note;
+        private final Key key;
 
         NullableKitTasks() {
             super("kit_tasks");
             id = bigintColumn("id", false);
             title = varcharColumn("title", false);
             note = varcharColumn("note", true);
+            key = primaryKey(id);
         }
     }
 
@@ -174,12 +176,14 @@ final class SchemaKitTest {
         private final ComparableColumn<Long> id;
         private final StringColumn title;
         private final StringColumn note;
+        private final Key key;
 
         NonNullKitTasks() {
             super("kit_tasks");
             id = bigintColumn("id", false);
             title = varcharColumn("title", false);
             note = varcharColumn("note", false);
+            key = primaryKey(id);
         }
     }
 }

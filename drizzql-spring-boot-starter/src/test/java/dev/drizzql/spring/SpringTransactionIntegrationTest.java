@@ -4,9 +4,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 
 import dev.drizzql.jdbc.Records;
-import dev.drizzql.query.Insert;
 import dev.drizzql.query.Select;
+import dev.drizzql.repository.DrizzqlRepository;
 import dev.drizzql.schema.ComparableColumn;
+import dev.drizzql.schema.Key;
 import dev.drizzql.schema.StringColumn;
 import dev.drizzql.schema.Table;
 import dev.drizzql.sql.Dialects;
@@ -27,6 +28,7 @@ final class SpringTransactionIntegrationTest {
     private SpringManagedDrizzql db;
     private JdbcTemplate jdbc;
     private TransactionTemplate outerTransactions;
+    private SpringTaskRepository tasks;
 
     @BeforeEach
     void setUp() throws Exception {
@@ -49,12 +51,13 @@ final class SpringTransactionIntegrationTest {
                 transactionManager);
         jdbc = new JdbcTemplate(dataSource);
         outerTransactions = new TransactionTemplate(transactionManager);
+        tasks = new SpringTaskRepository(db);
     }
 
     @Test
     void rollsBackDrizzqlAndJdbcTemplateWritesTogether() {
         assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
-            tx.insert(Insert.into(SpringTasks.TABLE).set(SpringTasks.TITLE, "drizzql"));
+            tasks.using(tx).insert(new SpringTask(0, "drizzql")).execute();
             jdbc.update("INSERT INTO spring_tasks(title) VALUES (?)", "jdbc-template");
             throw new IllegalStateException("rollback");
         }));
@@ -65,7 +68,7 @@ final class SpringTransactionIntegrationTest {
     @Test
     void commitsStandaloneAndParticipatesInExistingTransaction() {
         db.transaction(tx -> {
-            tx.insert(Insert.into(SpringTasks.TABLE).set(SpringTasks.TITLE, "standalone"));
+            tasks.using(tx).insert(new SpringTask(0, "standalone")).execute();
             jdbc.update("INSERT INTO spring_tasks(title) VALUES (?)", "standalone-jdbc");
             return null;
         });
@@ -74,7 +77,7 @@ final class SpringTransactionIntegrationTest {
         assertThrows(IllegalStateException.class, () -> outerTransactions.executeWithoutResult(status -> {
             jdbc.update("INSERT INTO spring_tasks(title) VALUES (?)", "outer");
             db.transaction(tx -> {
-                tx.insert(Insert.into(SpringTasks.TABLE).set(SpringTasks.TITLE, "inner"));
+                tasks.using(tx).insert(new SpringTask(0, "inner")).execute();
                 return null;
             });
             throw new IllegalStateException("outer rollback");
@@ -85,9 +88,9 @@ final class SpringTransactionIntegrationTest {
     @Test
     void savepointBackedNestedFailureCanBeCaughtByOuterCaller() {
         db.transaction(outer -> {
-            outer.insert(Insert.into(SpringTasks.TABLE).set(SpringTasks.TITLE, "outer"));
+            tasks.using(outer).insert(new SpringTask(0, "outer")).execute();
             assertThrows(IllegalStateException.class, () -> outer.transaction(inner -> {
-                inner.insert(Insert.into(SpringTasks.TABLE).set(SpringTasks.TITLE, "nested"));
+                tasks.using(inner).insert(new SpringTask(0, "nested")).execute();
                 throw new IllegalStateException("nested");
             }));
             return null;
@@ -95,7 +98,7 @@ final class SpringTransactionIntegrationTest {
 
         assertEquals(1, count());
         assertEquals("outer", db.select(
-                Select.from(SpringTasks.TABLE).select(SpringTasks.TITLE),
+                Select.from(SpringTasks.TABLE).select(SpringTasks.ID, SpringTasks.TITLE),
                 Records.mapper(SpringTask.class)).getFirst().title());
     }
 
@@ -114,7 +117,13 @@ final class SpringTransactionIntegrationTest {
         return count == null ? 0 : count;
     }
 
-    record SpringTask(String title) {
+    record SpringTask(long id, String title) {
+    }
+
+    static final class SpringTaskRepository extends DrizzqlRepository<SpringTask> {
+        SpringTaskRepository(SpringManagedDrizzql db) {
+            super(db, SpringTasks.TABLE);
+        }
     }
 
     static final class SpringTasks extends Table {
@@ -123,11 +132,13 @@ final class SpringTransactionIntegrationTest {
         static final StringColumn TITLE = TABLE.title;
         private final ComparableColumn<Long> id;
         private final StringColumn title;
+        private final Key key;
 
         SpringTasks() {
             super("spring_tasks");
-            id = bigintColumn("id", false);
+            id = generatedBigintColumn("id");
             title = varcharColumn("title", false);
+            key = primaryKey(id);
         }
     }
 }

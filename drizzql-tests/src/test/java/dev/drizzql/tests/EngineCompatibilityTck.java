@@ -7,12 +7,13 @@ import dev.drizzql.jdbc.DataAccessException;
 import dev.drizzql.jdbc.Drizzql;
 import dev.drizzql.jdbc.Records;
 import dev.drizzql.query.Insert;
+import dev.drizzql.query.ConflictUpdate;
 import dev.drizzql.query.Select;
 import dev.drizzql.query.Update;
-import dev.drizzql.relation.RelationLoader;
-import dev.drizzql.relation.RelationOptions;
+import dev.drizzql.relation.RelationResult;
 import dev.drizzql.relation.Relationship;
-import dev.drizzql.relation.RowKey;
+import dev.drizzql.repository.DrizzqlRepository;
+import dev.drizzql.repository.RepositoryRelation;
 import dev.drizzql.schema.Column;
 import dev.drizzql.schema.ComparableColumn;
 import dev.drizzql.schema.StringColumn;
@@ -90,6 +91,85 @@ abstract class EngineCompatibilityTck {
     }
 
     @Test
+    void repositoryCoversCrudCodecsGeneratedKeysAndRollback() {
+        Drizzql db = new Drizzql(dataSource(), dialect());
+        CompatibilityTaskRepository repository = new CompatibilityTaskRepository(db);
+        UUID externalId = UUID.randomUUID();
+        Instant createdAt = Instant.parse("2026-04-05T06:07:08.123456Z");
+        CompatibilityTask incoming = new CompatibilityTask(
+                "repository", 0, CompatibilityStatus.ACTIVE, externalId, createdAt);
+
+        CompatibilityTask created;
+        if (dialect().capabilities().supportsReturnedRows()) {
+            created = repository.insert(incoming).returning();
+        } else {
+            long id = repository.insert(incoming).generatedKey();
+            created = repository.findByKey(id).orElseThrow();
+        }
+        assertEquals("repository", created.title());
+        assertEquals(externalId, created.externalId());
+        assertEquals(createdAt, created.createdAt());
+
+        assertEquals(1, repository.update()
+                .set(CompatibilityTasks.STATUS, CompatibilityStatus.DONE)
+                .where(CompatibilityTasks.ID.eq(created.id()))
+                .execute());
+        assertEquals(
+                CompatibilityStatus.DONE,
+                repository.findByKey(created.id()).orElseThrow().status());
+
+        assertThrows(IllegalStateException.class, () -> db.transaction(tx -> {
+            repository.using(tx).insert(new CompatibilityTask(
+                    "rolled back",
+                    0,
+                    CompatibilityStatus.ACTIVE,
+                    UUID.randomUUID(),
+                    Instant.EPOCH)).execute();
+            throw new IllegalStateException("rollback");
+        }));
+        assertEquals(List.of(created.id()),
+                repository.select().list().stream().map(CompatibilityTask::id).toList());
+
+        assertEquals(1, repository.delete()
+                .where(CompatibilityTasks.ID.eq(created.id()))
+                .execute());
+        assertEquals(true, repository.findByKey(created.id()).isEmpty());
+    }
+
+    @Test
+    void repositoryBatchesPreserveInputCounts() {
+        Drizzql db = new Drizzql(dataSource(), dialect());
+        CompatibilityTaskRepository repository = new CompatibilityTaskRepository(db);
+
+        assertBatchSuccess(repository.insertBatch(
+                new CompatibilityTask(
+                        "first", 0, CompatibilityStatus.ACTIVE, UUID.randomUUID(), Instant.EPOCH),
+                new CompatibilityTask(
+                        "second", 0, CompatibilityStatus.ACTIVE, UUID.randomUUID(), Instant.EPOCH))
+                .execute());
+
+        List<CompatibilityTask> inserted = repository.select()
+                .orderBy(CompatibilityTasks.ID.asc())
+                .list();
+        assertEquals(List.of("first", "second"),
+                inserted.stream().map(CompatibilityTask::title).toList());
+
+        CompatibilityTask first = new CompatibilityTask(
+                "first updated",
+                inserted.get(0).id(),
+                CompatibilityStatus.DONE,
+                inserted.get(0).externalId(),
+                inserted.get(0).createdAt());
+        CompatibilityTask second = new CompatibilityTask(
+                "second updated",
+                inserted.get(1).id(),
+                CompatibilityStatus.DONE,
+                inserted.get(1).externalId(),
+                inserted.get(1).createdAt());
+        assertBatchSuccess(repository.updateBatch(first, second).execute());
+    }
+
+    @Test
     void executesInsertAndUpdateBatches() {
         Drizzql db = new Drizzql(dataSource(), dialect());
         int[] inserted = db.insertBatch(
@@ -126,6 +206,64 @@ abstract class EngineCompatibilityTck {
                         .select(CompatibilityTasks.STATUS)
                         .where(CompatibilityTasks.ID.eq(11L)),
                 (row, rowNumber) -> row.get(CompatibilityTasks.STATUS)));
+    }
+
+    @Test
+    void executesMultiRowInsertAndConflictUpdate() {
+        Drizzql db = new Drizzql(dataSource(), dialect());
+        Insert insert = Insert.into(CompatibilityTasks.TABLE)
+                .values(
+                        Insert.row()
+                                .set(CompatibilityTasks.ID, 20L)
+                                .set(CompatibilityTasks.TITLE, "one")
+                                .set(CompatibilityTasks.STATUS, CompatibilityStatus.ACTIVE)
+                                .set(CompatibilityTasks.EXTERNAL_ID, UUID.randomUUID())
+                                .set(CompatibilityTasks.CREATED_AT, Instant.EPOCH),
+                        Insert.row()
+                                .set(CompatibilityTasks.ID, 21L)
+                                .set(CompatibilityTasks.TITLE, "two")
+                                .set(CompatibilityTasks.STATUS, CompatibilityStatus.ACTIVE)
+                                .set(CompatibilityTasks.EXTERNAL_ID, UUID.randomUUID())
+                                .set(CompatibilityTasks.CREATED_AT, Instant.EPOCH));
+        if (dialect().capabilities().supportsReturnedRows()) {
+            assertEquals(List.of(
+                    new CompatibilityCreated(20L, "one"),
+                    new CompatibilityCreated(21L, "two")),
+                    db.insertReturning(
+                            insert.returning(
+                                    CompatibilityTasks.ID,
+                                    CompatibilityTasks.TITLE),
+                            CompatibilityCreated.class));
+        } else {
+            assertEquals(2, db.insert(insert));
+        }
+
+        Insert upsert = Insert.into(CompatibilityTasks.TABLE)
+                .set(CompatibilityTasks.ID, 20L)
+                .set(CompatibilityTasks.TITLE, "one updated")
+                .set(CompatibilityTasks.STATUS, CompatibilityStatus.ACTIVE)
+                .set(CompatibilityTasks.EXTERNAL_ID, UUID.randomUUID())
+                .set(CompatibilityTasks.CREATED_AT, Instant.EPOCH);
+        if (dialect().id().equals("mysql")) {
+            int changed = db.insert(upsert.onDuplicateKeyUpdate(
+                    ConflictUpdate.any()
+                            .set(
+                                    CompatibilityTasks.TITLE,
+                                    CompatibilityTasks.TITLE.excluded())));
+            org.junit.jupiter.api.Assertions.assertTrue(changed == 1 || changed == 2);
+        } else {
+            assertEquals(List.of(new CompatibilityCreated(20L, "one updated")),
+                    db.insertReturning(
+                            upsert.onConflictDoUpdate(
+                                            ConflictUpdate.target(CompatibilityTasks.ID)
+                                                    .set(
+                                                            CompatibilityTasks.TITLE,
+                                                            CompatibilityTasks.TITLE.excluded()))
+                                    .returning(
+                                            CompatibilityTasks.ID,
+                                            CompatibilityTasks.TITLE),
+                            CompatibilityCreated.class));
+        }
     }
 
     private static void assertBatchSuccess(int[] counts) {
@@ -194,31 +332,19 @@ abstract class EngineCompatibilityTck {
         Drizzql countedDb = new Drizzql(counter, dialect());
         counter.reset();
 
-        List<CompatibilityProject> roots = countedDb.select(
-                Select.from(CompatibilityProjects.TABLE)
-                        .select(CompatibilityProjects.TENANT_ID.as("tenantId"))
-                        .select(CompatibilityProjects.ID, CompatibilityProjects.NAME)
-                        .orderBy(CompatibilityProjects.ID.asc()),
-                Records.mapper(CompatibilityProject.class));
-        var tasks = new RelationLoader(countedDb).load(
-                Relationship.oneToMany(
-                        CompatibilityProjects.KEY,
-                        CompatibilityRelationTasks.PROJECT_KEY),
-                roots,
-                project -> RowKey.of(project.tenantId(), project.id()),
-                Select.from(CompatibilityRelationTasks.TABLE)
-                        .select(CompatibilityRelationTasks.TENANT_ID.as("tenantId"))
-                        .select(CompatibilityRelationTasks.ID)
-                        .select(CompatibilityRelationTasks.PROJECT_ID.as("projectId"))
-                        .select(CompatibilityRelationTasks.TITLE)
-                        .orderBy(CompatibilityRelationTasks.ID.asc()),
-                Records.mapper(CompatibilityTaskRelation.class),
-                RelationOptions.defaults());
+        CompatibilityProjectRepository projects =
+                new CompatibilityProjectRepository(countedDb);
+        RelationResult<CompatibilityProject> graph = projects.select()
+                .orderBy(CompatibilityProjects.ID.asc())
+                .with(CompatibilityRelations.TASKS)
+                .fetch();
 
         assertEquals(2, counter.executions());
-        assertEquals(List.of("one-child"), tasks.children(roots.get(0)).stream()
+        assertEquals(List.of("one-child"),
+                graph.related(CompatibilityRelations.TASKS, graph.roots().get(0)).stream()
                 .map(CompatibilityTaskRelation::title).toList());
-        assertEquals(List.of("two-child"), tasks.children(roots.get(1)).stream()
+        assertEquals(List.of("two-child"),
+                graph.related(CompatibilityRelations.TASKS, graph.roots().get(1)).stream()
                 .map(CompatibilityTaskRelation::title).toList());
     }
 
@@ -235,6 +361,9 @@ abstract class EngineCompatibilityTck {
             Instant createdAt) {
     }
 
+    record CompatibilityCreated(long id, String title) {
+    }
+
     record CompatibilityProject(String tenantId, long id, String name) {
     }
 
@@ -248,19 +377,29 @@ abstract class EngineCompatibilityTck {
         static final Column<CompatibilityStatus> STATUS = TABLE.status;
         static final Column<UUID> EXTERNAL_ID = TABLE.externalId;
         static final Column<Instant> CREATED_AT = TABLE.createdAt;
+        static final Key PRIMARY_KEY = TABLE.key;
         private final ComparableColumn<Long> id;
         private final StringColumn title;
         private final Column<CompatibilityStatus> status;
         private final Column<UUID> externalId;
         private final Column<Instant> createdAt;
+        private final Key key;
 
         CompatibilityTasks() {
             super("compat_tasks");
-            id = bigintColumn("id", false);
+            id = generatedBigintColumn("id");
             title = varcharColumn("title", false);
             status = enumColumn("status", CompatibilityStatus.class, false);
             externalId = uuidColumn("external_id", false);
             createdAt = timestampColumn("created_at", false);
+            key = primaryKey(id);
+        }
+    }
+
+    static final class CompatibilityTaskRepository
+            extends DrizzqlRepository<CompatibilityTask> {
+        CompatibilityTaskRepository(Drizzql db) {
+            super(db, CompatibilityTasks.TABLE);
         }
     }
 
@@ -280,16 +419,18 @@ abstract class EngineCompatibilityTck {
         static final StringColumn TENANT_ID = TABLE.tenantId;
         static final ComparableColumn<Long> ID = TABLE.id;
         static final StringColumn NAME = TABLE.name;
-        static final Key KEY = Key.of(TENANT_ID, ID);
+        static final Key KEY = TABLE.key;
         private final StringColumn tenantId;
         private final ComparableColumn<Long> id;
         private final StringColumn name;
+        private final Key key;
 
         CompatibilityProjects() {
             super("compat_projects");
             tenantId = varcharColumn("tenant_id", false);
             id = bigintColumn("id", false);
             name = varcharColumn("name", false);
+            key = primaryKey(tenantId, id);
         }
     }
 
@@ -300,10 +441,12 @@ abstract class EngineCompatibilityTck {
         static final ComparableColumn<Long> PROJECT_ID = TABLE.projectId;
         static final StringColumn TITLE = TABLE.title;
         static final Key PROJECT_KEY = Key.of(TENANT_ID, PROJECT_ID);
+        static final Key KEY = TABLE.key;
         private final StringColumn tenantId;
         private final ComparableColumn<Long> id;
         private final ComparableColumn<Long> projectId;
         private final StringColumn title;
+        private final Key key;
 
         CompatibilityRelationTasks() {
             super("compat_relation_tasks");
@@ -311,6 +454,35 @@ abstract class EngineCompatibilityTck {
             id = bigintColumn("id", false);
             projectId = bigintColumn("project_id", false);
             title = varcharColumn("title", false);
+            key = primaryKey(tenantId, id);
+        }
+    }
+
+    static final class CompatibilityProjectRepository
+            extends DrizzqlRepository<CompatibilityProject> {
+        CompatibilityProjectRepository(Drizzql db) {
+            super(db, CompatibilityProjects.TABLE);
+        }
+    }
+
+    static final class CompatibilityRelations {
+        static final RepositoryRelation<
+                CompatibilityProject,
+                CompatibilityTaskRelation> TASKS =
+                RepositoryRelation.of(
+                                CompatibilityProject.class,
+                                Relationship.oneToMany(
+                                        CompatibilityProjects.KEY,
+                                        CompatibilityRelationTasks.PROJECT_KEY),
+                                CompatibilityTaskRelation.class)
+                        .select(
+                                CompatibilityRelationTasks.TENANT_ID,
+                                CompatibilityRelationTasks.ID,
+                                CompatibilityRelationTasks.PROJECT_ID,
+                                CompatibilityRelationTasks.TITLE)
+                        .orderBy(CompatibilityRelationTasks.ID.asc());
+
+        private CompatibilityRelations() {
         }
     }
 }

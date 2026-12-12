@@ -14,9 +14,9 @@ Construct `Drizzql` from a JDBC `DataSource`:
 Drizzql db = new Drizzql(dataSource, Dialects.POSTGRESQL);
 ```
 
-Each top-level `select`, `insert`, `update`, or `delete` borrows one connection
-and releases it after statements, result sets, and mapping finish. SQL and
-mapper failures are not converted into leaked resources.
+Each standalone `Drizzql` or repository terminal operation borrows one
+connection and releases it after statements, result sets, and mapping finish.
+SQL and mapper failures do not leak resources.
 
 ## Query logging
 
@@ -68,9 +68,13 @@ Pass work through the explicit transaction handle:
 
 ```java
 db.transaction(tx -> {
-    tx.insert(taskInsert);
-    tx.update(taskUpdate);
-    return tx.select(taskSelect, Task.class);
+    var scopedTasks = tasks.using(tx);
+    Task created = scopedTasks.insert(newTask).returning();
+    scopedTasks.update()
+            .set(Tasks.TITLE, "Created")
+            .where(Tasks.ID.eq(created.id()))
+            .execute();
+    return created;
 });
 ```
 
@@ -78,8 +82,9 @@ The callback has one owned connection. On success, Drizzql commits once. On any
 failure, it rolls back and restores connection state before releasing the
 connection. The handle is invalid after the callback ends.
 
-Repository methods should accept the `Transaction` handle when they must share
-the caller's unit of work rather than opening a new connection.
+`tasks.using(tx)` creates a scoped repository view. It must stay inside the
+callback and shares the callback's connection, commit, rollback, codecs,
+statement cache, and query logging.
 
 ## Nested transactions
 
@@ -87,11 +92,11 @@ the caller's unit of work rather than opening a new connection.
 
 ```java
 db.transaction(outer -> {
-    outer.insert(first);
+    tasks.using(outer).insert(first).execute();
 
     try {
         outer.transaction(inner -> {
-            inner.insert(second);
+            tasks.using(inner).insert(second).execute();
             throw new IllegalStateException("retry this part");
         });
     } catch (IllegalStateException expected) {
@@ -148,12 +153,16 @@ Calls made inside `@Transactional` reuse Spring's enclosing transaction:
 
 ```java
 @Transactional
-public long createTask(CreateTask command) {
-    return db.transaction(tx -> tx.insertGeneratedKey(
-            commandInsert(command),
-            Tasks.ID));
+public Task createTask(CreateTask command) {
+    Task created = tasks.insert(command.toTask()).returning();
+    audit.insert(Audit.forTask(created)).execute();
+    return created;
 }
 ```
+
+The repository, `JdbcTemplate`, and other Spring-managed JDBC calls share the
+same transaction. Do not call `db.transaction(...)` around every repository
+method unless explicit Drizzql nesting/savepoint behavior is required.
 
 Do not expect a multi-statement relation graph to be a stable snapshot unless
 the caller supplies a transaction with the required isolation level.

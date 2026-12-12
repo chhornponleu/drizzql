@@ -1,6 +1,7 @@
 package dev.drizzql.schema;
 
 import dev.drizzql.query.Expression;
+import dev.drizzql.query.Excluded;
 import java.util.Objects;
 
 public class Column<T> extends Expression<T> {
@@ -37,6 +38,18 @@ public class Column<T> extends Expression<T> {
 
     public boolean nullable() {
         return nullable;
+    }
+
+    public boolean generated() {
+        return table.generated(this);
+    }
+
+    public boolean hasDefault() {
+        return table.hasDefault(this);
+    }
+
+    public Excluded<T> excluded() {
+        return Excluded.of(this);
     }
 
     Column<T> rebind(Table target) {

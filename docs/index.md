@@ -18,40 +18,49 @@ ordered bind descriptors, and executes through a caller-owned `DataSource`.
 
 - **Schema:** typed columns, nullability, ordered composite keys, foreign keys,
   and table aliases.
-- **SQL:** immutable select and CRUD builders with typed expressions,
+- **Repository:** record/Bean entity CRUD, generated keys, returning rows,
+  batches, conflicts, typed updates, and transaction-scoped operations.
+- **SQL:** advanced immutable query builders with typed expressions,
   assignments, projections, ordering, and pagination.
 - **JDBC:** connection ownership, transactions, savepoints, codecs, query
   logging, and record mapping.
-- **Relations:** schema-owned one-to-many, many-to-one, and many-to-many
-  descriptors loaded in batches without per-parent queries.
+- **Relations:** schema-owned key/cardinality descriptors with
+  repository-owned projections, ordering, and batched loading.
 - **Spring:** auto-configuration and participation in Spring-managed
   transactions.
 - **Migrations:** reviewable structural SQL generation and read-only schema
   drift checks.
 
-## First query
+## First repository query
 
 ```java
 record Task(long id, String title) {}
 
-Drizzql db = new Drizzql(dataSource, Dialects.SQLITE);
+final class TaskRepository extends DrizzqlRepository<Task> {
+    TaskRepository(Drizzql db) {
+        super(db, Tasks.TABLE);
+    }
+}
 
-List<Task> tasks = db.select(Tasks.TASKS)
-        .select(Tasks.ID, Tasks.TITLE)
+Drizzql db = new Drizzql(dataSource, Dialects.SQLITE);
+TaskRepository tasksRepository = new TaskRepository(db);
+
+List<Task> tasks = tasksRepository.select()
         .where(Tasks.TITLE.like("release%"))
         .orderBy(Tasks.ID.asc())
         .limit(20)
-        .list(Task.class);
+        .list();
 ```
 
 ## Guides
 
 1. [Get started](usage/get-started.md)
 2. [Define a schema](usage/schema.md)
-3. [Query data](usage/query-data.md)
-4. [Load relations](usage/relations.md)
-5. [Manage connections and transactions](usage/database-connections.md)
-6. [Generate and apply migrations](usage/migration.md)
+3. [Use repositories](usage/repository.md)
+4. [Query data directly](usage/query-data.md)
+5. [Load relations](usage/relations.md)
+6. [Manage connections and transactions](usage/database-connections.md)
+7. [Generate and apply migrations](usage/migration.md)
 
 Also see the [compatibility matrix](compatibility.md) and
 [SQLite benchmark](benchmarks.md).

@@ -10,7 +10,7 @@
     <packaging>pom</packaging>
 
     <name>Drizzql</name>
-    <description>Typed Java SQL building, JDBC execution, and relational loading.</description>
+    <description>Typed Java repositories, SQL building, JDBC execution, and relational loading.</description>
 
     <modules>
         <module>drizzql-core</module>

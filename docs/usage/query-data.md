@@ -6,34 +6,16 @@ permalink: /usage/query-data/
 
 # Query data
 
-Drizzql builders are immutable: each method returns the next builder state.
+Use [repositories](repository.md) for ordinary entity CRUD. The query-object
+API remains available for rendering, reusable statements, custom projections,
+aggregates, diagnostics, and framework integrations.
+
+Every builder is immutable: a method returns the next query state.
 
 ## Select
 
-Start from a table when the query will be executed immediately:
-
 ```java
-List<TaskRow> tasks = db.select(Tasks.TASKS)
-        .select(Tasks.ID, Tasks.TITLE)
-        .where(
-                Tasks.STATUS.eq(TaskStatus.OPEN)
-                        .and(Tasks.TITLE.like("release%")))
-        .orderBy(Tasks.ID.asc())
-        .limit(50)
-        .offset(0)
-        .list(TaskRow.class);
-```
-
-`list(...)` is the terminal operation. It accepts either a record class or a
-`RowMapper`. The same fluent `select(table)` form is available on a
-transaction handle. If no projections are added, `list(...)` selects every
-column from the root table.
-
-Use an explicit `Select` when the query should be rendered, reused, or passed
-to another component:
-
-```java
-Select tasks = Select.from(Tasks.TASKS)
+Select query = Select.from(Tasks.TABLE)
         .select(Tasks.ID, Tasks.TITLE)
         .where(
                 Tasks.STATUS.eq(TaskStatus.OPEN)
@@ -42,210 +24,232 @@ Select tasks = Select.from(Tasks.TASKS)
         .limit(50)
         .offset(0);
 
-List<TaskRow> rows = db.select(tasks, TaskRow.class);
+List<TaskRow> rows = db.select(query, TaskRow.class);
 ```
 
-Supported expression operations include typed equality, inequality,
-ordering comparisons, membership, string `like`, and grouping with `and`, `or`,
-and `not`. Use `isNull()` or `isNotNull()` for SQL nulls. An empty `in(...)`
-renders as a false condition.
+Conditions include typed equality, ordering comparisons, membership, string
+`like`, grouping, and `not`. SQL nulls use `isNull()`/`isNotNull()`. An empty
+`in(...)` renders as a false condition.
 
-Use projections to control a result label:
+Projection aliases control result labels:
 
 ```java
-Select query = Select.from(Tasks.TASKS)
+Select query = Select.from(Tasks.TABLE)
         .select(Tasks.ID.as("taskId"), Tasks.TITLE);
 ```
 
-Joins are explicit:
+Joins remain explicit:
 
 ```java
-Select query = Select.from(Tasks.TASKS)
-        .innerJoin(Users.USERS, Tasks.ASSIGNEE_ID.eq(Users.ID))
-        .select(Tasks.ID, Tasks.TITLE, Users.NAME.as("assigneeName"));
+Select query = Select.from(Tasks.TABLE)
+        .innerJoin(Users.TABLE, Tasks.ASSIGNEE_ID.eq(Users.ID))
+        .select(
+                Tasks.ID,
+                Tasks.TITLE,
+                Users.NAME.as("assigneeName"));
 ```
 
-Pagination is rendered at execution time. Offset requires a limit.
+## Rows and records
 
-## Read rows
-
-Typed expression lookup preserves projection identity:
+Typed lookup preserves expression identity:
 
 ```java
 List<String> titles = db.select(query, (row, rowNumber) ->
         row.get(Tasks.TITLE));
 ```
 
-Label lookup is useful for explicitly mapped projections:
+The record mapper binds result labels to record component names and caches the
+binding per projection shape:
 
 ```java
-String title = row.get("title", String.class);
-```
-
-Duplicate labels are rejected by the record mapper because component binding
-would be ambiguous.
-
-## Map records
-
-The `Class<T>` select overload maps result labels to record component names.
-Column order
-does not need to match record order:
-
-```java
-record TaskRow(long id, String title) {}
+record TaskRow(long id, String title) {
+}
 
 List<TaskRow> rows = db.select(
-        Select.from(Tasks.TASKS)
+        Select.from(Tasks.TABLE)
                 .select(Tasks.TITLE)
                 .select(Tasks.ID),
         TaskRow.class);
 ```
 
-Use `Records.mapper(TaskRow.class)` when a method explicitly accepts only a
-`RowMapper`, or reuse a mapper in a shared helper.
-
-Use aliases when the record component name differs from the column label:
+Use aliases when Java and SQL names differ:
 
 ```java
 Tasks.TENANT_ID.as("tenantId")
 ```
 
-Missing components, duplicate labels, and SQL `NULL` assigned to a primitive
-component produce a `MappingException`. Record discovery and projection-shape
-bindings are cached.
+Duplicate labels, missing components, and SQL `NULL` mapped to a primitive fail
+with `MappingException`.
 
 ## Insert
 
 ```java
 int inserted = db.insert(
-        Insert.into(Tasks.TASKS)
+        Insert.into(Tasks.TABLE)
                 .set(Tasks.ID, 1L)
                 .set(Tasks.TITLE, "Task"));
 ```
 
-PostgreSQL and SQLite can return rows:
+PostgreSQL and SQLite returned rows:
 
 ```java
 List<TaskRow> created = db.insertReturning(
-        Insert.into(Tasks.TASKS)
+        Insert.into(Tasks.TABLE)
                 .set(Tasks.TITLE, "Task")
                 .returning(Tasks.ID, Tasks.TITLE),
         TaskRow.class);
 ```
 
-To return one generated identifier without a follow-up select:
+Return one column:
 
 ```java
 long id = db.insertReturning(
-        Insert.into(Tasks.TASKS)
+        Insert.into(Tasks.TABLE)
                 .set(Tasks.TITLE, "Task")
                 .returning(Tasks.ID),
         Tasks.ID);
 ```
 
-This is the concise `RETURNING` form on PostgreSQL and SQLite. It is rejected
-at render time on MySQL 8.4.
-
-MySQL 8.4 uses the separate single-insert generated-key path:
+MySQL 8.4 uses Connector/J generated keys:
 
 ```java
 long id = db.insertGeneratedKey(
-        Insert.into(Tasks.TASKS)
+        Insert.into(Tasks.TABLE)
                 .set(Tasks.TITLE, "Task")
                 .generatedKey(Tasks.ID),
         Tasks.ID);
 ```
 
-Generated-key retrieval is deliberate; do not combine it with returned
-columns. Dialect support is checked before JDBC is called.
-
-For multiple rows, use JDBC batching. The returned array has one affected-row
-count for each input, in the same order:
+### Multiple rows
 
 ```java
-int[] inserted = db.insertBatch(
-        Insert.into(Tasks.TASKS)
+List<TaskRow> created = db.insertReturning(
+        Insert.into(Tasks.TABLE)
+                .values(
+                        Insert.row()
+                                .set(Tasks.ID, 1L)
+                                .set(Tasks.TITLE, "One"),
+                        Insert.row()
+                                .set(Tasks.ID, 2L)
+                                .set(Tasks.TITLE, "Two"))
+                .returning(Tasks.ID, Tasks.TITLE),
+        TaskRow.class);
+```
+
+All rows must use the same columns in the same order. Generated-key retrieval
+remains single-row only.
+
+### Conflicts
+
+```java
+List<TaskRow> saved = db.insertReturning(
+        Insert.into(Tasks.TABLE)
+                .set(Tasks.ID, taskId)
+                .set(Tasks.TITLE, incomingTitle)
+                .onConflictDoUpdate(
+                        ConflictUpdate.target(Tasks.ID)
+                                .set(Tasks.TITLE, Tasks.TITLE.excluded()))
+                .returning(Tasks.ID, Tasks.TITLE),
+        TaskRow.class);
+```
+
+PostgreSQL/SQLite use `onConflict...`; MySQL 8.4 uses:
+
+```java
+int changed = db.insert(
+        Insert.into(Tasks.TABLE)
+                .set(Tasks.ID, taskId)
+                .set(Tasks.TITLE, incomingTitle)
+                .onDuplicateKeyUpdate(
+                        ConflictUpdate.any()
+                                .set(Tasks.TITLE, Tasks.TITLE.excluded())));
+```
+
+Capability validation rejects the wrong form before JDBC.
+
+### JDBC batches
+
+```java
+int[] counts = db.insertBatch(
+        Insert.into(Tasks.TABLE)
                 .set(Tasks.ID, 1L)
                 .set(Tasks.TITLE, "One"),
-        Insert.into(Tasks.TASKS)
+        Insert.into(Tasks.TABLE)
                 .set(Tasks.ID, 2L)
                 .set(Tasks.TITLE, "Two"));
 ```
 
-The batch renders every statement and rejects returned rows or generated-key
-retrieval before any write. Compatible contiguous SQL shapes share one JDBC
-`addBatch` statement. A shape change flushes in order. A driver that cannot
-report a count may return `Statement.SUCCESS_NO_INFO`. Use an explicit
-transaction when the whole batch must commit or roll back together:
+Compatible consecutive SQL shapes share a prepared statement. Input order and
+count order are preserved. Batches reject returned rows and generated-key
+requests before execution. Use a transaction for all-or-nothing behavior.
+
+## Update
+
+Every update requires `where(...)`:
 
 ```java
-db.transaction(tx -> tx.insertBatch(inserts));
+int changed = db.update(
+        Update.table(Tasks.TABLE)
+                .set(Tasks.TITLE, "Done")
+                .where(Tasks.ID.eq(1L)));
 ```
 
-## Update and delete
-
-Updates and deletes require an explicit `where(...)` condition:
+PostgreSQL and SQLite can return the updated rows:
 
 ```java
-int changed = db.update(Tasks.TASKS)
-        .set(Tasks.TITLE, "Done")
-        .where(Tasks.ID.eq(1L));
-
-int deleted = db.delete(Tasks.TASKS)
-        .where(Tasks.ID.eq(1L));
+List<TaskRow> rows = db.updateReturning(
+        Update.table(Tasks.TABLE)
+                .set(Tasks.TITLE, "Done")
+                .where(Tasks.ID.eq(1L))
+                .returning(Tasks.ID, Tasks.TITLE),
+        TaskRow.class);
 ```
 
-Assignments retain column types at compile time. Assigning a `String` to a
-numeric column does not compile.
+Typed assignments reject a `String` assignment to a numeric column at compile
+time.
 
-The table-first form executes when `where(...)` is called. Use the explicit
-immutable query forms when the statement must be rendered, reused, or passed
-to a helper:
-
-```java
-Update update = Update.table(Tasks.TASKS)
-        .set(Tasks.TITLE, "Done")
-        .where(Tasks.ID.eq(1L));
-
-int changed = db.update(update);
-```
-
-The same table-first overloads are available on a transaction handle as
-`tx.update(table)` and `tx.delete(table)`.
-
-Different rows can be updated with one prepared-statement batch:
+Batch different updates:
 
 ```java
 int[] changed = db.updateBatch(
-        Update.table(Tasks.TASKS)
+        Update.table(Tasks.TABLE)
                 .set(Tasks.TITLE, "One")
                 .where(Tasks.ID.eq(1L)),
-        Update.table(Tasks.TASKS)
+        Update.table(Tasks.TABLE)
                 .set(Tasks.TITLE, "Two")
                 .where(Tasks.ID.eq(2L)));
 ```
 
-When every row receives the same values, prefer one typed condition:
+For a uniform update, use one `IN` condition instead of a batch.
+
+## Delete
 
 ```java
-int changed = db.update(Tasks.TASKS)
-        .set(Tasks.STATUS, TaskStatus.DONE)
-        .where(Tasks.ID.in(todoIds));
+int deleted = db.delete(
+        Delete.from(Tasks.TABLE)
+                .where(Tasks.ID.eq(1L)));
 ```
 
-Like insert batches, update batches reject returned rows and preserve input
-order. Use `db.transaction(...)` for all-or-nothing behavior across all batch
-shapes.
+Returned deletes:
+
+```java
+List<TaskRow> deleted = db.deleteReturning(
+        Delete.from(Tasks.TABLE)
+                .where(Tasks.ID.eq(1L))
+                .returning(Tasks.ID, Tasks.TITLE),
+        TaskRow.class);
+```
+
+There is no table-first `db.delete(table)` form. Entity CRUD and safe guarded
+builders belong to [repositories](repository.md).
 
 ## Render only
 
-Every builder exposes `render(Dialect)`:
-
 ```java
-RenderedQuery rendered = tasks.render(Dialects.POSTGRESQL);
+RenderedQuery rendered = query.render(Dialects.POSTGRESQL);
 ```
 
-Use this for diagnostics, snapshots, and capability validation without
-executing a statement.
+`render(...)` is also where unsupported dialect operations are rejected before
+execution.
 
 Next: [relations](relations.md) or [database connections](database-connections.md).

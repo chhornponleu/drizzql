@@ -6,6 +6,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 public class Table {
     private final String schema;
@@ -14,6 +15,11 @@ public class Table {
     private final Table root;
     private final Map<String, Column<?>> columns = new LinkedHashMap<>();
     private final List<Column<?>> columnList = new ArrayList<>();
+    private final Set<Column<?>> generatedColumns = Collections.newSetFromMap(
+            new java.util.IdentityHashMap<>());
+    private final Set<Column<?>> defaultedColumns = Collections.newSetFromMap(
+            new java.util.IdentityHashMap<>());
+    private Key primaryKey;
 
     protected Table(String name) {
         this(null, name, null, null);
@@ -50,6 +56,17 @@ public class Table {
         return Collections.unmodifiableList(columnList);
     }
 
+    public final Key primaryKey() {
+        if (primaryKey == null) {
+            throw new IllegalStateException("Table " + name + " does not declare a primary key");
+        }
+        return primaryKey;
+    }
+
+    public final boolean hasPrimaryKey() {
+        return primaryKey != null;
+    }
+
     public final Table as(String alias) {
         String checked = requireIdentifier(alias, "alias");
         if (root != this) {
@@ -58,6 +75,20 @@ public class Table {
         Table aliasTable = new Table(schema, name, checked, root);
         for (Column<?> column : columnList) {
             aliasTable.rebind(column);
+            Column<?> rebound = aliasTable.columns.get(column.name());
+            if (generatedColumns.contains(column)) {
+                aliasTable.generatedColumns.add(rebound);
+            }
+            if (defaultedColumns.contains(column)) {
+                aliasTable.defaultedColumns.add(rebound);
+            }
+        }
+        if (primaryKey != null) {
+            List<Column<?>> reboundKey = new ArrayList<>(primaryKey.columns().size());
+            for (Column<?> column : primaryKey.columns()) {
+                reboundKey.add(aliasTable.columns.get(column.name()));
+            }
+            aliasTable.primaryKey = new Key(reboundKey);
         }
         return aliasTable;
     }
@@ -93,12 +124,20 @@ public class Table {
         return register(new ComparableColumn<>(this, checkedColumnName(name), Long.class, SqlType.BIGINT, nullable));
     }
 
+    protected final ComparableColumn<Long> generatedBigintColumn(String name) {
+        return markGenerated(bigintColumn(name, false));
+    }
+
     protected final StringColumn varcharColumn(String name, boolean nullable) {
         return register(new StringColumn(this, checkedColumnName(name), SqlType.VARCHAR, nullable));
     }
 
     protected final Column<java.time.Instant> timestampColumn(String name, boolean nullable) {
         return register(new Column<>(this, checkedColumnName(name), java.time.Instant.class, SqlType.TIMESTAMP, nullable));
+    }
+
+    protected final Column<java.time.Instant> defaultedTimestampColumn(String name) {
+        return markDefaulted(timestampColumn(name, false));
     }
 
     protected final Column<java.util.UUID> uuidColumn(String name, boolean nullable) {
@@ -111,6 +150,33 @@ public class Table {
 
     protected final Column<String> jsonbColumn(String name, boolean nullable) {
         return register(new Column<>(this, checkedColumnName(name), String.class, SqlType.JSONB, nullable));
+    }
+
+    protected final Key primaryKey(Column<?>... columns) {
+        if (primaryKey != null) {
+            throw new IllegalStateException("Table " + name + " already declares a primary key");
+        }
+        if (columns == null || columns.length == 0) {
+            throw new IllegalArgumentException("A primary key must contain at least one column");
+        }
+        Key key = Key.of(columns);
+        if (key.table() != this) {
+            throw new IllegalArgumentException("Primary key columns must belong to table " + name);
+        }
+        primaryKey = key;
+        return key;
+    }
+
+    protected final <T, C extends Column<T>> C markGenerated(C column) {
+        requireOwned(column);
+        generatedColumns.add(column);
+        return column;
+    }
+
+    protected final <T, C extends Column<T>> C markDefaulted(C column) {
+        requireOwned(column);
+        defaultedColumns.add(column);
+        return column;
     }
 
     private void rebind(Column<?> source) {
@@ -128,6 +194,22 @@ public class Table {
 
     private static String checkedColumnName(String name) {
         return requireIdentifier(name, "column");
+    }
+
+    private void requireOwned(Column<?> column) {
+        if (column == null || column.table() != this) {
+            throw new IllegalArgumentException("Column must belong to table " + name);
+        }
+    }
+
+    boolean generated(Column<?> column) {
+        requireOwned(column);
+        return generatedColumns.contains(column);
+    }
+
+    boolean hasDefault(Column<?> column) {
+        requireOwned(column);
+        return defaultedColumns.contains(column);
     }
 
     private static String requireIdentifier(String value, String label) {

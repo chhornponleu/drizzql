@@ -16,7 +16,7 @@ Build a `SchemaDefinition` from the same table references used by queries:
 
 ```java
 SchemaDefinition schema = SchemaDefinition.builder()
-        .table(Tasks.TASKS, Tasks.PRIMARY_KEY)
+        .table(Tasks.TASKS)
         .foreignKey(new ForeignKey(
                 Tasks.PROJECT_KEY,
                 Projects.PRIMARY_KEY))

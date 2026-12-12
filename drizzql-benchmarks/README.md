@@ -53,7 +53,7 @@ IDs. For each size and run, it performs the following operations in order:
 
 Insert, update, lookup, and delete use transactions of the same maximum size.
 ORM persistence contexts are closed at each transaction boundary. Drizzql uses
-its builders and record mapping, and reuses up to 16 normal and 16
+its repository builders and record mapping, and reuses up to 16 normal and 16
 generated-key prepared statements within each transaction callback. It closes
 those statements before releasing the transaction connection; standalone
 operations do not retain statements. Hibernate and JPA materialize entities

@@ -65,6 +65,10 @@ public final class SchemaDefinition {
     public static final class Builder {
         private final Map<String, MutableTable> tables = new LinkedHashMap<>();
 
+        public Builder table(Table table) {
+            return table(table, table.primaryKey());
+        }
+
         public Builder table(Table table, Key primaryKey) {
             String key = normalize(table.name());
             if (tables.containsKey(key)) {

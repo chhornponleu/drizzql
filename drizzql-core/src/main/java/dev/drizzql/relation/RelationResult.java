@@ -29,16 +29,16 @@ public final class RelationResult<R> {
         return rows.one(Objects.requireNonNull(parent, "parent"));
     }
 
-    public <P, C> List<C> related(Relation<P, C> relation, P parent) {
+    public <P, C> List<C> related(RelationDescriptor<P, C> relation, P parent) {
         return related(edge(relation), parent);
     }
 
-    public <P, C> Optional<C> one(Relation<P, C> relation, P parent) {
+    public <P, C> Optional<C> one(RelationDescriptor<P, C> relation, P parent) {
         return one(edge(relation), parent);
     }
 
     @SuppressWarnings("unchecked")
-    private <P, C> RelationEdge<P, C> edge(Relation<P, C> descriptor) {
+    private <P, C> RelationEdge<P, C> edge(RelationDescriptor<P, C> descriptor) {
         Objects.requireNonNull(descriptor, "relation");
         RelationEdge<?, ?> match = null;
         for (RelationEdge<?, ?> candidate : loaded.keySet()) {

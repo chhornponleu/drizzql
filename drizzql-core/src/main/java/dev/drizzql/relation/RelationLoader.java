@@ -27,6 +27,10 @@ public final class RelationLoader {
         return new RelationQuery<>(this, rootQuery, rootClass);
     }
 
+    public <R> RelationQuery<R> query(Select rootQuery, RowMapper<R> rootMapper) {
+        return new RelationQuery<>(this, rootQuery, rootMapper);
+    }
+
     public <R> List<R> loadRoots(Select rootQuery, RowMapper<R> rootMapper) {
         return executor.select(rootQuery, rootMapper);
     }

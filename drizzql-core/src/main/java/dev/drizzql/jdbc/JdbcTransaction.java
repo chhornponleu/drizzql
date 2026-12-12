@@ -48,6 +48,12 @@ final class JdbcTransaction implements Transaction {
     }
 
     @Override
+    public <T> List<T> updateReturning(Update query, RowMapper<T> mapper) {
+        requireActive();
+        return operations.updateReturning(query, mapper);
+    }
+
+    @Override
     public int[] updateBatch(List<Update> queries) {
         requireActive();
         return operations.updateBatch(List.copyOf(queries));
@@ -57,6 +63,12 @@ final class JdbcTransaction implements Transaction {
     public int delete(Delete query) {
         requireActive();
         return operations.delete(query);
+    }
+
+    @Override
+    public <T> List<T> deleteReturning(Delete query, RowMapper<T> mapper) {
+        requireActive();
+        return operations.deleteReturning(query, mapper);
     }
 
     @Override

@@ -1,39 +1,22 @@
 package dev.drizzql.demo.core;
 
 import dev.drizzql.jdbc.Drizzql;
-import dev.drizzql.query.Insert;
-import dev.drizzql.query.Select;
+import dev.drizzql.repository.DrizzqlRepository;
 import java.util.Optional;
 
-public final class TaskRepository {
-    private final Drizzql db;
-
+public final class TaskRepository extends DrizzqlRepository<Task> {
     public TaskRepository(Drizzql db) {
-        this.db = db;
+        super(db, Tasks.TASKS);
     }
 
     public Task create(String title) {
         if (title == null || title.isBlank()) {
             throw new IllegalArgumentException("title must not be blank");
         }
-        return db.transaction(tx -> {
-            return tx.insertReturning(
-                    Insert.into(Tasks.TASKS)
-                            .set(Tasks.TITLE, title)
-                            .set(Tasks.STATUS, TaskStatus.OPEN)
-                            .returning(Tasks.ID, Tasks.TITLE, Tasks.STATUS),
-                    Task.class)
-                    .getFirst();
-        });
+        return insert(new Task(0, title, TaskStatus.OPEN)).returning();
     }
 
     public Optional<Task> read(long id) {
-        return db.select(
-                Select.from(Tasks.TASKS)
-                        .select(Tasks.ID, Tasks.TITLE, Tasks.STATUS)
-                        .where(Tasks.ID.eq(id)).limit(1),
-                Task.class)
-                .stream()
-                .findFirst();
+        return findByKey(id);
     }
 }

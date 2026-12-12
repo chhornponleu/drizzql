@@ -15,6 +15,10 @@ public interface QueryExecutor {
         return new RelationLoader(this).query(query, rootClass);
     }
 
+    default <R> RelationQuery<R> query(Select query, RowMapper<R> rootMapper) {
+        return new RelationLoader(this).query(query, rootMapper);
+    }
+
     default <R> RelationQuery<R> query(Table table, Class<R> rootClass) {
         return query(RecordProjection.select(table, rootClass), rootClass);
     }

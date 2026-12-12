@@ -1,7 +1,7 @@
 # Standalone demo
 
-The SQLite/Javalin demo creates a task and reads it back through Drizzql's
-public query and transaction APIs.
+The SQLite/Javalin demo creates and reads tasks through a focused
+`TaskRepository` backed by `DrizzqlRepository<Task>`.
 
 ```bash
 ../mvnw exec:java -Dexec.mainClass=dev.drizzql.demo.core.TaskTrackerApplication

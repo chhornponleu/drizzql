@@ -7,7 +7,6 @@ import dev.drizzql.query.Select;
 import dev.drizzql.query.Update;
 import dev.drizzql.relation.QueryExecutor;
 import dev.drizzql.schema.Column;
-import dev.drizzql.schema.Table;
 import dev.drizzql.sql.Dialect;
 import java.sql.Connection;
 import java.sql.SQLException;
@@ -65,10 +64,6 @@ public class Drizzql implements QueryExecutor {
         return select(query, Records.mapper(rowClass));
     }
 
-    public TableSelect select(Table table) {
-        return new TableSelect(table, this::select);
-    }
-
     public <T> List<T> insertReturning(Insert query, RowMapper<T> mapper) {
         return withConnection(operations -> operations.insertReturning(query, mapper));
     }
@@ -93,6 +88,14 @@ public class Drizzql implements QueryExecutor {
         return withConnection(operations -> operations.update(query));
     }
 
+    public <T> List<T> updateReturning(Update query, RowMapper<T> mapper) {
+        return withConnection(operations -> operations.updateReturning(query, mapper));
+    }
+
+    public <T> List<T> updateReturning(Update query, Class<T> rowClass) {
+        return updateReturning(query, Records.mapper(rowClass));
+    }
+
     public int[] updateBatch(List<Update> queries) {
         List<Update> batch = List.copyOf(Objects.requireNonNull(queries, "queries"));
         if (batch.isEmpty()) {
@@ -105,16 +108,16 @@ public class Drizzql implements QueryExecutor {
         return updateBatch(Arrays.asList(Objects.requireNonNull(queries, "queries")));
     }
 
-    public TableUpdate update(Table table) {
-        return new TableUpdate(table, this::update);
-    }
-
     public int delete(Delete query) {
         return withConnection(operations -> operations.delete(query));
     }
 
-    public TableDelete delete(Table table) {
-        return new TableDelete(table, this::delete);
+    public <T> List<T> deleteReturning(Delete query, RowMapper<T> mapper) {
+        return withConnection(operations -> operations.deleteReturning(query, mapper));
+    }
+
+    public <T> List<T> deleteReturning(Delete query, Class<T> rowClass) {
+        return deleteReturning(query, Records.mapper(rowClass));
     }
 
     public int insert(Insert query) {

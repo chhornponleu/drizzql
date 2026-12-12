@@ -1,12 +1,10 @@
 package dev.drizzql.benchmarks;
 
 import dev.drizzql.jdbc.Drizzql;
-import dev.drizzql.query.Delete;
-import dev.drizzql.query.Insert;
-import dev.drizzql.query.Select;
-import dev.drizzql.query.Update;
+import dev.drizzql.repository.DrizzqlRepository;
 import dev.drizzql.schema.Column;
 import dev.drizzql.schema.ComparableColumn;
+import dev.drizzql.schema.Key;
 import dev.drizzql.schema.StringColumn;
 import dev.drizzql.schema.Table;
 import dev.drizzql.sql.Dialects;
@@ -48,19 +46,20 @@ interface TodoWorkload extends AutoCloseable {
 
 final class DrizzqlWorkload implements TodoWorkload {
     private final Drizzql db;
+    private final TodoRepository todos;
 
     DrizzqlWorkload(SQLiteDataSource dataSource) {
         db = new Drizzql(dataSource, Dialects.SQLITE);
+        todos = new TodoRepository(db);
     }
 
     @Override
     public void insert(int rows, int batchSize) {
         batches(rows, batchSize, (start, end) -> db.transaction(tx -> {
             for (long id = start; id <= end; id++) {
-                requireInserted(tx.insert(Insert.into(Todos.TABLE)
-                        .set(Todos.ID, id)
-                        .set(Todos.TITLE, "todo-" + id)
-                        .set(Todos.COMPLETED, false)), id);
+                requireInserted(todos.using(tx)
+                        .insert(new TodoRow(id, "todo-" + id, false))
+                        .execute(), id);
             }
             return null;
         }));
@@ -70,8 +69,11 @@ final class DrizzqlWorkload implements TodoWorkload {
     public void update(int rows, int batchSize) {
         batches(rows, batchSize, (start, end) -> db.transaction(tx -> {
             for (long id = start; id <= end; id++) {
-                TodoWorkload.requireUpdated(tx.update(Update.table(Todos.TABLE)
-                        .set(Todos.COMPLETED, true).where(Todos.ID.eq(id))), id);
+                TodoWorkload.requireUpdated(todos.using(tx)
+                        .update()
+                        .set(Todos.COMPLETED, true)
+                        .where(Todos.ID.eq(id))
+                        .execute(), id);
             }
             return null;
         }));
@@ -79,13 +81,12 @@ final class DrizzqlWorkload implements TodoWorkload {
 
     @Override
     public void list(int rows) {
-        List<TodoRow> todos = db.select(Select.from(Todos.TABLE)
-                .select(Todos.ID, Todos.TITLE, Todos.COMPLETED).orderBy(Todos.ID.asc()), TodoRow.class);
-        if (todos.size() != rows) {
-            throw new IllegalStateException("Expected " + rows + " todos, got " + todos.size());
+        List<TodoRow> all = todos.select().orderBy(Todos.ID.asc()).list();
+        if (all.size() != rows) {
+            throw new IllegalStateException("Expected " + rows + " todos, got " + all.size());
         }
-        for (int index = 0; index < todos.size(); index++) {
-            TodoRow todo = todos.get(index);
+        for (int index = 0; index < all.size(); index++) {
+            TodoRow todo = all.get(index);
             TodoWorkload.check(index + 1L, todo.id(), todo.title(), todo.completed());
         }
     }
@@ -94,12 +95,12 @@ final class DrizzqlWorkload implements TodoWorkload {
     public void find(int rows, int batchSize) {
         batches(rows, batchSize, (start, end) -> db.transaction(tx -> {
             for (long id = start; id <= end; id++) {
-                List<TodoRow> result = tx.select(Select.from(Todos.TABLE)
-                        .select(Todos.ID, Todos.TITLE, Todos.COMPLETED).where(Todos.ID.eq(id)), TodoRow.class);
-                if (result.size() != 1) {
+                long expectedId = id;
+                TodoRow todo = todos.using(tx).findByKey(id).orElseThrow(
+                        () -> new IllegalStateException("Expected one todo for id " + expectedId));
+                if (todo.id() != id) {
                     throw new IllegalStateException("Expected one todo for id " + id);
                 }
-                TodoRow todo = result.getFirst();
                 TodoWorkload.check(id, todo.id(), todo.title(), todo.completed());
             }
             return null;
@@ -110,8 +111,10 @@ final class DrizzqlWorkload implements TodoWorkload {
     public void delete(int rows, int batchSize) {
         batches(rows, batchSize, (start, end) -> db.transaction(tx -> {
             for (long id = start; id <= end; id++) {
-                TodoWorkload.requireUpdated(tx.delete(Delete.from(Todos.TABLE)
-                        .where(Todos.ID.eq(id))), id);
+                TodoWorkload.requireUpdated(todos.using(tx)
+                        .delete()
+                        .where(Todos.ID.eq(id))
+                        .execute(), id);
             }
             return null;
         }));
@@ -144,20 +147,29 @@ final class DrizzqlWorkload implements TodoWorkload {
     record TodoRow(long id, String title, boolean completed) {
     }
 
+    static final class TodoRepository extends DrizzqlRepository<TodoRow> {
+        TodoRepository(Drizzql db) {
+            super(db, Todos.TABLE);
+        }
+    }
+
     private static final class Todos extends Table {
         static final Todos TABLE = new Todos();
         static final ComparableColumn<Long> ID = TABLE.id;
         static final StringColumn TITLE = TABLE.title;
         static final Column<Boolean> COMPLETED = TABLE.completed;
+        static final Key PRIMARY_KEY = TABLE.key;
         private final ComparableColumn<Long> id;
         private final StringColumn title;
         private final Column<Boolean> completed;
+        private final Key key;
 
         private Todos() {
             super("todos");
             id = bigintColumn("id", false);
             title = varcharColumn("title", false);
             completed = booleanColumn("completed", false);
+            key = primaryKey(id);
         }
     }
 }

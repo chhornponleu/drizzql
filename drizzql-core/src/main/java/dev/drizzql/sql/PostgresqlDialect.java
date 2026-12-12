@@ -7,7 +7,9 @@ public final class PostgresqlDialect implements Dialect {
             true,
             Integer.MAX_VALUE,
             true,
-            32767);
+            32767,
+            DialectCapabilities.ConflictStyle.ON_CONFLICT,
+            true);
 
     @Override
     public String id() {

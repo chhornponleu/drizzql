@@ -16,6 +16,7 @@ final class SqlRenderer {
     private final List<Bind<?>> binds = new ArrayList<>();
     private Table boundTable;
     private List<Table> additionalBoundTables;
+    private boolean conflictUpdateContext;
 
     private SqlRenderer(Dialect dialect) {
         this.dialect = Objects.requireNonNull(dialect, "dialect");
@@ -62,33 +63,63 @@ final class SqlRenderer {
     static RenderedQuery render(Insert query, Dialect dialect) {
         SqlRenderer renderer = new SqlRenderer(dialect);
         renderer.bindTable(query.table);
-        if (query.assignments.isEmpty()) {
+        if (query.rows.isEmpty()) {
             throw new IllegalStateException("An INSERT must contain at least one assignment");
         }
         if (!query.returnedColumns.isEmpty() && query.generatedKey != null) {
             throw new IllegalArgumentException("Choose RETURNING rows or generated-key retrieval, not both");
         }
+        if (query.generatedKey != null && query.rows.size() > 1) {
+            throw new IllegalArgumentException("Generated-key retrieval supports only a single inserted row");
+        }
+        if (query.generatedKey != null && query.conflict != null) {
+            throw new UnsupportedDialectFeatureException(
+                    "Generated-key retrieval is not supported for conflict inserts; use RETURNING rows");
+        }
         renderer.sql.append("INSERT INTO ");
         renderer.appendTable(query.table);
         renderer.sql.append(" (");
-        for (int i = 0; i < query.assignments.size(); i++) {
-            if (i > 0) {
+        List<Assignment<?>> firstRow = query.rows.getFirst();
+        if (firstRow.isEmpty()) {
+            throw new IllegalStateException("An INSERT row must contain at least one assignment");
+        }
+        for (int index = 0; index < firstRow.size(); index++) {
+            if (index > 0) {
                 renderer.sql.append(", ");
             }
-            Assignment<?> assignment = query.assignments.get(i);
+            Assignment<?> assignment = firstRow.get(index);
             renderer.requireColumnTable(assignment.column());
             renderer.sql.append(renderer.quote(assignment.column().name()));
         }
-        renderer.sql.append(") VALUES (");
-        for (int i = 0; i < query.assignments.size(); i++) {
-            if (i > 0) {
+        renderer.sql.append(") VALUES ");
+        for (int rowIndex = 0; rowIndex < query.rows.size(); rowIndex++) {
+            if (rowIndex > 0) {
                 renderer.sql.append(", ");
             }
-            Assignment<?> assignment = query.assignments.get(i);
-            renderer.requireColumnTable(assignment.column());
-            renderer.appendExpression(assignment.value(), assignment.column().sqlType(), assignment.column());
+            List<Assignment<?>> row = query.rows.get(rowIndex);
+            if (row.size() != firstRow.size()) {
+                throw new IllegalArgumentException("Every inserted row must contain the same columns");
+            }
+            renderer.sql.append('(');
+            for (int columnIndex = 0; columnIndex < row.size(); columnIndex++) {
+                if (columnIndex > 0) {
+                    renderer.sql.append(", ");
+                }
+                Assignment<?> assignment = row.get(columnIndex);
+                Assignment<?> expected = firstRow.get(columnIndex);
+                renderer.requireColumnTable(assignment.column());
+                if (assignment.column() != expected.column()) {
+                    throw new IllegalArgumentException(
+                            "Every inserted row must use the same columns in the same order");
+                }
+                renderer.appendExpression(
+                        assignment.value(), assignment.column().sqlType(), assignment.column());
+            }
+            renderer.sql.append(')');
         }
-        renderer.sql.append(')');
+        if (query.conflict != null) {
+            renderer.appendConflict(query.conflict);
+        }
         renderer.requireReturnedRows(query.returnedColumns);
         renderer.appendReturning(query.returnedColumns);
         renderer.requireGeneratedKeys(query.generatedKey);
@@ -242,8 +273,116 @@ final class SqlRenderer {
                     source == null ? literal : source);
             return;
         }
+        if (expression instanceof Excluded<?> excluded) {
+            if (!conflictUpdateContext) {
+                throw new IllegalStateException("Excluded values are valid only in a conflict update");
+            }
+            requireColumnTable(excluded.column());
+            if (dialect.capabilities().conflictStyle()
+                    == DialectCapabilities.ConflictStyle.ON_DUPLICATE_KEY) {
+                sql.append("VALUES(").append(quote(excluded.column().name())).append(')');
+            } else {
+                sql.append("excluded.").append(quote(excluded.column().name()));
+            }
+            return;
+        }
         throw new IllegalArgumentException("Unsupported expression implementation: "
                 + expression.getClass().getTypeName());
+    }
+
+    private void appendConflict(ConflictClause conflict) {
+        DialectCapabilities.ConflictStyle style = dialect.capabilities().conflictStyle();
+        if (conflict.kind() == ConflictClause.Kind.ON_CONFLICT_DO_NOTHING) {
+            if (style != DialectCapabilities.ConflictStyle.ON_CONFLICT) {
+                throw new UnsupportedDialectFeatureException(
+                        dialect.displayName() + " does not support ON CONFLICT DO NOTHING");
+            }
+            sql.append(" ON CONFLICT");
+            appendConflictTarget(conflict.target());
+            sql.append(" DO NOTHING");
+            return;
+        }
+
+        if (conflict.kind() == ConflictClause.Kind.ON_CONFLICT_DO_UPDATE) {
+            if (style != DialectCapabilities.ConflictStyle.ON_CONFLICT) {
+                throw new UnsupportedDialectFeatureException(
+                        dialect.displayName()
+                                + " uses ON DUPLICATE KEY UPDATE instead of ON CONFLICT");
+            }
+            if (dialect.capabilities().conflictUpdateRequiresTarget()
+                    && conflict.target().isEmpty()) {
+                throw new UnsupportedDialectFeatureException(
+                        dialect.displayName()
+                                + " requires an explicit conflict target for an update");
+            }
+            sql.append(" ON CONFLICT");
+            appendConflictTarget(conflict.target());
+            sql.append(" DO UPDATE SET ");
+        } else {
+            if (style != DialectCapabilities.ConflictStyle.ON_DUPLICATE_KEY) {
+                throw new UnsupportedDialectFeatureException(
+                        dialect.displayName() + " does not use ON DUPLICATE KEY UPDATE");
+            }
+            if (!conflict.target().isEmpty()) {
+                throw new IllegalArgumentException(
+                        dialect.displayName() + " does not support selecting a duplicate-key target");
+            }
+            if (conflict.where() != null) {
+                throw new UnsupportedDialectFeatureException(
+                        dialect.displayName()
+                                + " does not support a WHERE clause on duplicate-key updates");
+            }
+            sql.append(" ON DUPLICATE KEY UPDATE ");
+        }
+
+        appendConflictAssignments(conflict.assignments());
+        if (conflict.where() != null) {
+            sql.append(" WHERE ");
+            conflictUpdateContext = true;
+            try {
+                appendCondition(conflict.where());
+            } finally {
+                conflictUpdateContext = false;
+            }
+        }
+    }
+
+    private void appendConflictTarget(List<Column<?>> target) {
+        if (target.isEmpty()) {
+            return;
+        }
+        sql.append(" (");
+        for (int index = 0; index < target.size(); index++) {
+            if (index > 0) {
+                sql.append(", ");
+            }
+            Column<?> column = target.get(index);
+            requireColumnTable(column);
+            sql.append(quote(column.name()));
+        }
+        sql.append(')');
+    }
+
+    private void appendConflictAssignments(List<Assignment<?>> assignments) {
+        if (assignments.isEmpty()) {
+            throw new IllegalArgumentException(
+                    "A conflict update must contain at least one assignment");
+        }
+        conflictUpdateContext = true;
+        try {
+            for (int index = 0; index < assignments.size(); index++) {
+                if (index > 0) {
+                    sql.append(", ");
+                }
+                Assignment<?> assignment = assignments.get(index);
+                requireColumnTable(assignment.column());
+                sql.append(quote(assignment.column().name())).append(" = ");
+                appendExpression(
+                        assignment.value(), assignment.column().sqlType(), assignment.column());
+            }
+        } finally {
+            conflictUpdateContext = false;
+        }
     }
 
     private void appendPagination(Long limit, Long offset) {

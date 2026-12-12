@@ -131,6 +131,19 @@ final class JdbcOperations {
         return executeUpdate(rendered, "UPDATE");
     }
 
+    <T> List<T> updateReturning(Update query, RowMapper<T> mapper) {
+        RenderedQuery rendered = query.render(dialect);
+        if (rendered.returnedColumns().isEmpty()) {
+            throw new IllegalArgumentException("Update does not request returned columns");
+        }
+        return execute(rendered, "UPDATE RETURNING", () -> {
+            try (StatementHandle handle = prepare(rendered);
+                 ResultSet resultSet = handle.statement().executeQuery()) {
+                return mapReturned(resultSet, rendered.returnedColumns(), mapper);
+            }
+        });
+    }
+
     int[] updateBatch(List<Update> queries) {
         List<RenderedQuery> rendered = new ArrayList<>(queries.size());
         for (Update query : queries) {
@@ -150,6 +163,19 @@ final class JdbcOperations {
             throw new IllegalArgumentException("Use an explicit RETURNING operation for returned rows");
         }
         return executeUpdate(rendered, "DELETE");
+    }
+
+    <T> List<T> deleteReturning(Delete query, RowMapper<T> mapper) {
+        RenderedQuery rendered = query.render(dialect);
+        if (rendered.returnedColumns().isEmpty()) {
+            throw new IllegalArgumentException("Delete does not request returned columns");
+        }
+        return execute(rendered, "DELETE RETURNING", () -> {
+            try (StatementHandle handle = prepare(rendered);
+                 ResultSet resultSet = handle.statement().executeQuery()) {
+                return mapReturned(resultSet, rendered.returnedColumns(), mapper);
+            }
+        });
     }
 
     int insert(Insert query) {
