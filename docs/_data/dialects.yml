@@ -1,0 +1,42 @@
+- id: postgresql
+  label: PostgreSQL
+  driver: org.postgresql:postgresql
+  pinned: 42.7.5
+  engine: postgres:17.12
+  quote: '"'
+  pagination: LIMIT OFFSET
+  bind_limit: 32767
+  returning: supported
+  generated_keys: supported
+  conflict: ON CONFLICT
+  uuid: native UUID
+  instant: UTC offset/timestamp
+  jsonb: supported
+- id: mysql
+  label: MySQL 8.4
+  driver: com.mysql:mysql-connector-j
+  pinned: 9.2.0
+  engine: mysql:8.4.13
+  quote: "`"
+  pagination: LIMIT OFFSET
+  bind_limit: 65535
+  returning: unsupported
+  generated_keys: supported
+  conflict: ON DUPLICATE KEY UPDATE
+  uuid: character string
+  instant: DATETIME/TIMESTAMP through JDBC
+  jsonb: unsupported
+- id: sqlite
+  label: SQLite
+  driver: org.xerial:sqlite-jdbc
+  pinned: 3.49.1.0
+  engine: embedded
+  quote: '"'
+  pagination: LIMIT OFFSET
+  bind_limit: 999
+  returning: supported
+  generated_keys: supported
+  conflict: ON CONFLICT
+  uuid: text
+  instant: epoch milliseconds
+  jsonb: unsupported

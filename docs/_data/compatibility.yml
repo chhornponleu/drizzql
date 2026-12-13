@@ -1,0 +1,39 @@
+- feature: Repository CRUD
+  postgresql: supported
+  mysql: supported
+  sqlite: supported
+  note: "Record and JavaBean mappings; generated/default behavior is explicit."
+- feature: Select/joins/projections
+  postgresql: supported
+  mysql: limited
+  sqlite: supported
+  note: "Inner, left, right, and full-join builders exist; MySQL 8.4 does not implement FULL JOIN."
+- feature: INSERT RETURNING
+  postgresql: supported
+  mysql: unsupported
+  sqlite: supported
+- feature: UPDATE/DELETE RETURNING
+  postgresql: supported
+  mysql: unsupported
+  sqlite: supported
+- feature: Single generated key
+  postgresql: supported
+  mysql: supported
+  sqlite: supported
+- feature: Conflict update
+  postgresql: supported
+  mysql: supported
+  sqlite: supported
+  note: "PostgreSQL/SQLite use ON CONFLICT; MySQL uses ON DUPLICATE KEY UPDATE."
+- feature: UUID
+  postgresql: native
+  mysql: text
+  sqlite: text
+- feature: JSONB codec
+  postgresql: supported
+  mysql: unsupported
+  sqlite: unsupported
+- feature: Composite-key relation batching
+  postgresql: supported
+  mysql: supported
+  sqlite: supported

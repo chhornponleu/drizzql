@@ -1,0 +1,2 @@
+{% assign badge_status = include.status | default: 'supported' %}
+<span class="status-badge status-badge--{{ badge_status }}">{{ badge_status | capitalize }}</span>

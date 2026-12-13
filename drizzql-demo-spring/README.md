@@ -47,7 +47,7 @@ Deleting a todo deletes its notes.
 The demo logs Drizzql SQL, elapsed milliseconds, and success at INFO under
 `dev.drizzql.sql`, without bind values.
 Set `logging.level.dev.drizzql.sql=OFF` to disable it. See
-[query logging](../docs/usage/database-connections.md#query-logging) for
+[query logging](../docs/database-and-execution/sql-logging-and-metrics.md) for
 custom logger configuration and data-sensitivity considerations.
 
 ## API documentation

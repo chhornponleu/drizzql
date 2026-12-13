@@ -21,5 +21,5 @@ Override the file or port with `-Ddrizzql.database=...` and
 The demo logs Drizzql SQL, elapsed milliseconds, and success at INFO under
 `dev.drizzql.sql` without bind values.
 Disable it with `-Dorg.slf4j.simpleLogger.log.dev.drizzql.sql=off`. See
-[query logging](../docs/usage/database-connections.md#query-logging) for
+[query logging](../docs/database-and-execution/sql-logging-and-metrics.md) for
 custom logger configuration and data-sensitivity considerations.

@@ -5,19 +5,19 @@ JDBC execution, and explicit batched relationship loading.
 
 ## Documentation
 
-Start with the [usage guide](docs/usage/README.md):
+Start with the [documentation site](docs/getting-started/overview.md):
 
-- [Get started](docs/usage/get-started.md)
-- [Schema](docs/usage/schema.md)
-- [Repository](docs/usage/repository.md)
-- [Relations](docs/usage/relations.md)
-- [Database connections](docs/usage/database-connections.md)
-- [Query data](docs/usage/query-data.md)
-- [Migration](docs/usage/migration.md)
+- [Get started](docs/getting-started/quickstart.md)
+- [Schema](docs/schema/tables-and-columns.md)
+- [Repository](docs/repositories/define-a-repository.md)
+- [Query builder](docs/query-builder/select.md)
+- [Relations](docs/relations/define-relationships.md)
+- [Database and execution](docs/database-and-execution/jdbc-and-datasource.md)
+- [Migrations](docs/migrations/overview.md)
 
-The `docs/` directory is also configured as a GitHub Pages source. In the
-repository Pages settings, deploy from the default branch and the `/docs`
-folder.
+The `docs/` directory is a custom Jekyll/vanilla JavaScript site with
+build-time Pagefind search. `.github/workflows/docs.yml` builds and deploys the
+generated Pages artifact.
 
 ## Build
 
@@ -68,7 +68,8 @@ List<Task> page = tasks.select()
 
 `Tasks.ID.like(...)` and assignment of a `String` to `Tasks.ID` fail Java
 compilation. Query-object execution and rendering remain available for advanced
-SQL. See [the usage guide](docs/usage/repository.md) and `quickstarts/core`.
+SQL. See [the repository guide](docs/repositories/define-a-repository.md) and
+`quickstarts/core`.
 
 ## Modules
 

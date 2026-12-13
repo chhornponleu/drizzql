@@ -1,0 +1,36 @@
+---
+layout: base
+---
+<div class="docs-shell">
+  {% include shell/sidebar.html %}
+  <main id="main-content" class="docs-main">
+    {% include components/breadcrumbs.html %}
+    <article class="docs-content"
+      {% if page.pagefind == false %}data-pagefind-ignore{% else %}data-pagefind-body{% endif %}>
+      <header class="page-header">
+        <div class="page-header__meta">
+          {% if page.status %}
+            {% include components/status-badge.html status=page.status %}
+          {% endif %}
+          {% if page.dialects %}
+            <div class="page-dialects" aria-label="Supported dialects">
+              {% for dialect in page.dialects %}
+                <span class="dialect-badge">{{ dialect }}</span>
+              {% endfor %}
+            </div>
+          {% endif %}
+        </div>
+        <h1>{{ page.title }}</h1>
+        {% if page.description %}
+          <p class="page-description">{{ page.description }}</p>
+        {% endif %}
+      </header>
+      {{ content }}
+    </article>
+    {% include components/page-actions.html %}
+    {% include components/previous-next.html %}
+  </main>
+  {% if page.toc != false %}
+    {% include shell/toc.html %}
+  {% endif %}
+</div>

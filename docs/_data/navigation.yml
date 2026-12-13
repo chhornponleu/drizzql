@@ -1,0 +1,236 @@
+- id: getting-started
+  title: Getting started
+  items:
+    - title: Overview
+      url: /getting-started/overview/
+    - title: Why Drizzql?
+      url: /getting-started/why-drizzql/
+    - title: Installation
+      url: /getting-started/installation/
+    - title: Requirements and compatibility
+      url: /getting-started/requirements-and-compatibility/
+    - title: Database connection
+      url: /getting-started/database-connection/
+    - title: Quick start
+      url: /getting-started/quickstart/
+    - title: Project structure
+      url: /getting-started/project-structure/
+- id: concepts
+  title: Concepts
+  items:
+    - title: Architecture
+      url: /concepts/architecture/
+    - title: Type safety
+      url: /concepts/type-safety/
+    - title: SQL generation and binds
+      url: /concepts/sql-generation-and-binds/
+    - title: Repositories vs query objects
+      url: /concepts/repositories-vs-query-objects/
+- id: schema
+  title: Schema
+  items:
+    - title: Tables and columns
+      url: /schema/tables-and-columns/
+    - title: Data types
+      url: /schema/data-types/
+    - title: Keys and foreign keys
+      url: /schema/keys-and-foreign-keys/
+    - title: Generated and default values
+      url: /schema/generated-and-default-values/
+    - title: Aliases and self joins
+      url: /schema/aliases-and-self-joins/
+    - title: Constraints, indexes, and limits
+      url: /schema/constraints-indexes-and-limitations/
+- id: repositories
+  title: Repositories
+  items:
+    - title: Define a repository
+      url: /repositories/define-a-repository/
+    - title: Record and Bean mapping
+      url: /repositories/record-and-bean-mapping/
+    - title: Select and find
+      url: /repositories/select-and-find/
+    - title: Insert
+      url: /repositories/insert/
+    - title: Update
+      url: /repositories/update/
+    - title: Delete
+      url: /repositories/delete/
+    - title: Batches
+      url: /repositories/batches/
+    - title: Upsert and conflicts
+      url: /repositories/upsert-and-conflicts/
+    - title: Projections and joins
+      url: /repositories/projections-and-joins/
+    - title: Transactions
+      url: /repositories/transactions/
+- id: query-builder
+  title: Query builder
+  items:
+    - title: Select
+      url: /query-builder/select/
+    - title: Insert
+      url: /query-builder/insert/
+    - title: Update
+      url: /query-builder/update/
+    - title: Delete
+      url: /query-builder/delete/
+    - title: Filters and operators
+      url: /query-builder/filters-and-operators/
+    - title: Ordering and pagination
+      url: /query-builder/ordering-and-pagination/
+    - title: Joins and aliases
+      url: /query-builder/joins-and-aliases/
+    - title: Batches
+      url: /query-builder/batches/
+    - title: Returning and generated keys
+      url: /query-builder/returning-and-generated-keys/
+    - title: Current limitations
+      url: /query-builder/current-limitations/
+- id: relations
+  title: Relations
+  items:
+    - title: Define relationships
+      url: /relations/define-relationships/
+    - title: One-to-many
+      url: /relations/one-to-many/
+    - title: Many-to-one
+      url: /relations/many-to-one/
+    - title: Many-to-many
+      url: /relations/many-to-many/
+    - title: Nested graphs
+      url: /relations/nested-graphs/
+    - title: Result assembly
+      url: /relations/result-assembly/
+    - title: Statement and bind budgets
+      url: /relations/statement-and-bind-budgets/
+    - title: Limitations
+      url: /relations/limitations/
+- id: database
+  title: Database and execution
+  items:
+    - title: Supported databases
+      url: /database-and-execution/supported-databases/
+    - title: PostgreSQL
+      url: /database-and-execution/postgresql/
+    - title: MySQL 8.4
+      url: /database-and-execution/mysql-8-4/
+    - title: SQLite
+      url: /database-and-execution/sqlite/
+    - title: JDBC and DataSource
+      url: /database-and-execution/jdbc-and-datasource/
+    - title: Connection management and pooling
+      url: /database-and-execution/connection-management-and-pooling/
+    - title: Transactions and savepoints
+      url: /database-and-execution/transactions-and-savepoints/
+    - title: Prepared statements
+      url: /database-and-execution/prepared-statements/
+    - title: Result mapping
+      url: /database-and-execution/result-mapping/
+    - title: Codecs
+      url: /database-and-execution/codecs/
+    - title: Errors and resource cleanup
+      url: /database-and-execution/errors-and-resource-cleanup/
+    - title: SQL logging and metrics
+      url: /database-and-execution/sql-logging-and-metrics/
+- id: integrations
+  title: Integrations
+  items:
+    - title: Plain Java
+      url: /integrations/plain-java/
+    - title: Spring Boot
+      url: /integrations/spring-boot/
+    - title: Dependency injection
+      url: /integrations/dependency-injection/
+    - title: Maven
+      url: /integrations/maven/
+    - title: Gradle
+      url: /integrations/gradle/
+    - title: Testing
+      url: /integrations/testing/
+- id: migrations
+  title: Migrations
+  items:
+    - title: Overview
+      url: /migrations/overview/
+    - title: Schema provider
+      url: /migrations/schema-provider/
+    - title: Generate
+      url: /migrations/generate/
+    - title: Drift check
+      url: /migrations/drift-check/
+    - title: Review items
+      url: /migrations/review-items/
+    - title: CLI
+      url: /migrations/cli/
+    - title: Flyway workflow
+      url: /migrations/flyway-workflow/
+    - title: Limitations and recovery
+      url: /migrations/limitations-and-recovery/
+- id: guides
+  title: Guides
+  items:
+    - title: Tenant project graph
+      url: /guides/tenant-project-graph/
+    - title: Pagination
+      url: /guides/pagination/
+    - title: Upsert by dialect
+      url: /guides/upsert-by-dialect/
+    - title: Nested read
+      url: /guides/nested-read/
+    - title: Rollback with JdbcTemplate
+      url: /guides/rollback-with-jdbctemplate/
+    - title: Custom codec
+      url: /guides/custom-codec/
+    - title: Existing Java project
+      url: /guides/existing-java-project/
+- id: advanced
+  title: Advanced
+  items:
+    - title: Codecs and extensions
+      url: /advanced/codecs-and-extensions/
+    - title: Custom connection manager
+      url: /advanced/custom-connection-manager/
+    - title: Query logger
+      url: /advanced/query-logger/
+    - title: Large datasets and bind budgets
+      url: /advanced/large-datasets-and-bind-budgets/
+    - title: Performance
+      url: /advanced/performance/
+    - title: Best practices
+      url: /advanced/best-practices/
+    - title: Common pitfalls
+      url: /advanced/common-pitfalls/
+- id: reference
+  title: Reference
+  items:
+    - title: Public API
+      url: /reference/public-api/
+    - title: Operators
+      url: /reference/operators/
+    - title: SQL types and columns
+      url: /reference/sql-types-and-columns/
+    - title: Repository terminals
+      url: /reference/repository-terminals/
+    - title: Spring configuration
+      url: /reference/spring-configuration/
+    - title: Dialect capabilities
+      url: /reference/dialect-capabilities/
+    - title: Errors
+      url: /reference/errors/
+    - title: CLI
+      url: /reference/cli/
+    - title: Compatibility
+      url: /reference/compatibility/
+    - title: Benchmarks
+      url: /reference/benchmarks/
+    - title: Table-first migration
+      url: /reference/table-first-migration/
+    - title: Troubleshooting
+      url: /reference/troubleshooting/
+    - title: FAQ
+      url: /reference/faq/
+    - title: Contributing to the docs
+      url: /reference/contributing/
+    - title: Changelog
+      url: /reference/changelog/

@@ -1,0 +1,16 @@
+---
+layout: null
+permalink: /llms.txt
+sitemap: false
+---
+# Drizzql documentation
+
+> Drizzql is a Java 21 typed SQL builder, entity repository layer, JDBC executor, and explicit relational loader.
+
+{% for group in site.data.navigation %}
+## {{ group.title }}
+{% for item in group.items %}
+{% assign target = site.pages | where: "url", item.url | first %}
+- [{{ item.title }}]({{ item.url | absolute_url }}){% if target.description %}: {{ target.description }}{% endif %}
+{% endfor %}
+{% endfor %}

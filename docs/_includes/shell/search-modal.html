@@ -1,0 +1,23 @@
+<dialog class="search-dialog" data-search-dialog aria-labelledby="search-title">
+  <div class="search-dialog__header">
+    <label id="search-title" for="site-search">Search Drizzql docs</label>
+    <button class="icon-button" type="button" data-search-close aria-label="Close search">×</button>
+  </div>
+  <div class="search-dialog__input-wrap">
+    <span aria-hidden="true"></span>
+    <input
+      id="site-search"
+      type="search"
+      inputmode="search"
+      autocomplete="off"
+      placeholder="Search pages, APIs, and guides"
+      data-search-input>
+  </div>
+  <div class="search-status" data-search-status>Type to search the documentation.</div>
+  <ol class="search-results" data-search-results></ol>
+  <p class="search-dialog__hint">
+    <span><kbd>↑</kbd><kbd>↓</kbd> navigate</span>
+    <span><kbd>Enter</kbd> open</span>
+    <span><kbd>Esc</kbd> close</span>
+  </p>
+</dialog>

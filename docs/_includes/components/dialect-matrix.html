@@ -1,0 +1,24 @@
+<div class="table-scroll">
+  <table class="dialect-matrix">
+    <thead>
+      <tr>
+        <th>Feature</th>
+        <th>PostgreSQL</th>
+        <th>MySQL 8.4</th>
+        <th>SQLite</th>
+        <th>Notes</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for feature in site.data.compatibility %}
+      <tr>
+        <th scope="row">{{ feature.feature }}</th>
+        <td>{% include components/status-badge.html status=feature.postgresql %}</td>
+        <td>{% include components/status-badge.html status=feature.mysql %}</td>
+        <td>{% include components/status-badge.html status=feature.sqlite %}</td>
+        <td>{{ feature.note }}</td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

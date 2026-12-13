@@ -1,22 +1,58 @@
 title: Drizzql
-description: Typed schema declarations, SQL building, JDBC execution, and batched relation loading for Java 21.
+description: A typed SQL builder, entity repositories, thin JDBC execution, and explicit relational loading for Java 21.
 url: https://chhornponleu.github.io
 baseurl: /drizzql
 repository: chhornponleu/drizzql
+github_url: https://github.com/chhornponleu/drizzql
+version: 0.1.0-SNAPSHOT
+lang: en
 
-theme: minima
 permalink: pretty
+markdown: kramdown
+highlighter: rouge
 
 plugins:
   - jekyll-relative-links
   - jekyll-seo-tag
+  - jekyll-sitemap
 
 relative_links:
   enabled: true
   collections: true
 
-header_pages:
-  - index.md
-  - usage/README.md
-  - benchmarks.md
-  - compatibility.md
+sass:
+  style: compressed
+
+defaults:
+  - scope:
+      path: ""
+      type: pages
+    values:
+      layout: docs
+      status: supported
+      toc: true
+  - scope:
+      path: "index.md"
+    values:
+      layout: landing
+      toc: false
+  - scope:
+      path: "404.md"
+    values:
+      layout: docs
+      toc: false
+      sitemap: false
+
+exclude:
+  - Gemfile
+  - Gemfile.lock
+  - package.json
+  - package-lock.json
+  - node_modules
+  - vendor
+  - examples/target
+  - examples
+  - tests
+  - playwright.config.js
+  - test-results
+  - playwright-report

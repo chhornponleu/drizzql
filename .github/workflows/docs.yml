@@ -1,0 +1,95 @@
+name: Docs
+
+on:
+  pull_request:
+    paths:
+      - "docs/**"
+      - "scripts/docs/**"
+      - ".github/workflows/docs.yml"
+  push:
+    branches:
+      - main
+    paths:
+      - "docs/**"
+      - "scripts/docs/**"
+      - ".github/workflows/docs.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: docs-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: maven
+
+      - uses: ruby/setup-ruby@v1
+        with:
+          ruby-version: "3.2"
+          bundler-cache: true
+          working-directory: docs
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: docs/package-lock.json
+
+      - name: Compile documentation examples
+        run: |
+          ./mvnw --batch-mode --no-transfer-progress -pl drizzql-core -am -DskipTests install
+          ./mvnw --batch-mode --no-transfer-progress -f docs/examples/pom.xml test
+
+      - name: Build Jekyll
+        working-directory: docs
+        run: bundle exec jekyll build --trace
+
+      - name: Build Pagefind index
+        working-directory: docs
+        run: |
+          npm ci
+          npm run index
+
+      - name: Run browser smoke tests
+        working-directory: docs
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:ui
+
+      - name: Validate navigation and site links
+        run: |
+          ruby scripts/docs/validate_navigation.rb
+          python3 scripts/docs/validate_site_links.py
+
+      - name: Configure GitHub Pages
+        uses: actions/configure-pages@v5
+
+      - name: Upload Pages artifact
+        uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs/_site
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    runs-on: ubuntu-latest
+    needs: build
+    steps:
+      - name: Deploy to GitHub Pages
+        id: deployment
+        uses: actions/deploy-pages@v4

@@ -1,0 +1,96 @@
+- id: schema-declarations
+  title: Typed schema declarations
+  status: supported
+  reference: /schema/tables-and-columns/
+- id: columns-and-types
+  title: Column helpers and SQL types
+  status: limited
+  reference: /schema/data-types/
+- id: repository
+  title: Concrete class repositories
+  status: supported
+  reference: /repositories/define-a-repository/
+- id: interface-repositories
+  title: Interface-generated repositories
+  status: unsupported
+  reference: /query-builder/current-limitations/
+- id: record-mapping
+  title: Record mapping
+  status: supported
+  reference: /database-and-execution/result-mapping/
+- id: bean-mapping
+  title: JavaBean repository mapping
+  status: supported
+  reference: /repositories/record-and-bean-mapping/
+- id: select
+  title: Typed select, filtering, ordering, and pagination
+  status: supported
+  reference: /query-builder/select/
+- id: joins
+  title: Inner, left, right, and full joins
+  status: limited
+  reference: /query-builder/joins-and-aliases/
+- id: aggregation
+  title: Aggregation, group-by, and having
+  status: unsupported
+  reference: /query-builder/current-limitations/
+- id: subqueries
+  title: Subqueries and set operations
+  status: unsupported
+  reference: /query-builder/current-limitations/
+- id: raw-sql
+  title: Raw SQL builder
+  status: unsupported
+  reference: /query-builder/current-limitations/
+- id: crud
+  title: Typed insert, update, and delete
+  status: supported
+  reference: /repositories/define-a-repository/
+- id: multi-row
+  title: Multi-row insert
+  status: supported
+  reference: /repositories/insert/
+- id: batches
+  title: JDBC insert and update batches
+  status: supported
+  reference: /repositories/batches/
+- id: conflict
+  title: Dialect-specific conflict handling
+  status: supported
+  reference: /repositories/upsert-and-conflicts/
+- id: relations
+  title: Batched one-to-many, many-to-one, and many-to-many loading
+  status: supported
+  reference: /relations/define-relationships/
+- id: one-to-one
+  title: Dedicated one-to-one descriptor
+  status: unsupported
+  reference: /relations/limitations/
+- id: lazy-relations
+  title: Lazy relation loading
+  status: unsupported
+  reference: /relations/limitations/
+- id: transactions
+  title: Transactions and savepoints
+  status: supported
+  reference: /database-and-execution/transactions-and-savepoints/
+- id: connection-pooling
+  title: Connection pooling
+  status: limited
+  reference: /database-and-execution/connection-management-and-pooling/
+- id: codecs
+  title: Built-in and custom JDBC codecs
+  status: supported
+  reference: /database-and-execution/codecs/
+- id: spring
+  title: Spring-managed Drizzql
+  status: supported
+  reference: /integrations/spring-boot/
+- id: migrations
+  title: SchemaKit generation and drift checks
+  status: limited
+  reference: /migrations/overview/
+- id: orm-state
+  title: Identity map, dirty tracking, and cascades
+  status: unsupported
+  reference: /query-builder/current-limitations/

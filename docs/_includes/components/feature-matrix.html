@@ -1,0 +1,20 @@
+<div class="table-scroll">
+  <table class="feature-matrix">
+    <thead>
+      <tr>
+        <th>Capability</th>
+        <th>Status</th>
+        <th>Reference</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for feature in site.data.features %}
+      <tr>
+        <th scope="row">{{ feature.title }}</th>
+        <td>{% include components/status-badge.html status=feature.status %}</td>
+        <td><a href="{{ feature.reference | relative_url }}">Read more</a></td>
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>

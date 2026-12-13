@@ -1,0 +1,19 @@
+{% assign current_group = nil %}
+{% assign current_item = nil %}
+{% for group in site.data.navigation %}
+  {% for item in group.items %}
+    {% if page.url == item.url %}
+      {% assign current_group = group %}
+      {% assign current_item = item %}
+    {% endif %}
+  {% endfor %}
+{% endfor %}
+{% if current_group and current_item %}
+<nav class="breadcrumbs" aria-label="Breadcrumb">
+  <ol>
+    <li><a href="{{ '/' | relative_url }}">Docs</a></li>
+    <li><span>{{ current_group.title }}</span></li>
+    <li><span aria-current="page">{{ current_item.title }}</span></li>
+  </ol>
+</nav>
+{% endif %}

@@ -1,0 +1,36 @@
+{% assign items = '' | split: '' %}
+{% for group in site.data.navigation %}
+  {% for item in group.items %}
+    {% assign items = items | push: item %}
+  {% endfor %}
+{% endfor %}
+{% assign current_index = nil %}
+{% for item in items %}
+  {% if page.url == item.url %}
+    {% assign current_index = forloop.index0 %}
+  {% endif %}
+{% endfor %}
+{% if current_index != nil %}
+  {% assign previous_index = current_index | minus: 1 %}
+  {% assign next_index = current_index | plus: 1 %}
+  <nav class="previous-next" aria-label="Previous and next documentation pages">
+    {% if current_index > 0 %}
+      {% assign previous_item = items[previous_index] %}
+      <a class="previous-next__item previous-next__item--previous"
+         href="{{ previous_item.url | relative_url }}">
+        <span>Previous</span>
+        <strong>{{ previous_item.title }}</strong>
+      </a>
+    {% else %}
+      <span></span>
+    {% endif %}
+    {% if next_index < items.size %}
+      {% assign next_item = items[next_index] %}
+      <a class="previous-next__item previous-next__item--next"
+         href="{{ next_item.url | relative_url }}">
+        <span>Next</span>
+        <strong>{{ next_item.title }}</strong>
+      </a>
+    {% endif %}
+  </nav>
+{% endif %}

@@ -1,0 +1,35 @@
+<aside id="docs-sidebar" class="docs-sidebar" aria-label="Documentation navigation">
+  <div class="docs-sidebar__inner">
+    <div class="docs-sidebar__search">
+      <button class="search-trigger search-trigger--wide" type="button" data-search-open>
+        <span class="search-trigger__icon" aria-hidden="true"></span>
+        <span>Search</span>
+        <kbd><span class="kbd-mod">⌘</span>K</kbd>
+      </button>
+    </div>
+    <nav class="docs-nav" aria-label="Documentation">
+      {% for group in site.data.navigation %}
+        {% assign group_active = false %}
+        {% for item in group.items %}
+          {% if page.url == item.url %}
+            {% assign group_active = true %}
+          {% endif %}
+        {% endfor %}
+        <details class="nav-group" {% if group_active %}open{% endif %}>
+          <summary>{{ group.title }}</summary>
+          <ul>
+            {% for item in group.items %}
+              <li>
+                <a
+                  href="{{ item.url | relative_url }}"
+                  {% if page.url == item.url %}aria-current="page" class="is-current"{% endif %}>
+                  {{ item.title }}
+                </a>
+              </li>
+            {% endfor %}
+          </ul>
+        </details>
+      {% endfor %}
+    </nav>
+  </div>
+</aside>

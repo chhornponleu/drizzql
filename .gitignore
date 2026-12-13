@@ -3,3 +3,11 @@ target/
 *.iml
 .DS_Store
 *.sqlite
+docs/_site/
+docs/.jekyll-cache/
+docs/.bundle/
+docs/vendor/
+docs/node_modules/
+docs/test-results/
+docs/playwright-report/
+docs/examples/target/
