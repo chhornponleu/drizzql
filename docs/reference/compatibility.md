@@ -22,11 +22,16 @@ toc: true
 | Drizzql | `0.1.0-SNAPSHOT` |
 | Maven Compiler Plugin | 3.13.0 |
 | JUnit | 5.12.2 |
-| Testcontainers | 1.20.6 |
+| Testcontainers | 1.21.4 |
 | Spring Boot | 3.4.4 |
 
 Maven's default build excludes tests tagged `compatibility`. The compatibility
 profile removes that exclusion.
+
+The Testcontainers BOM takes precedence over Spring Boot's managed version.
+The pinned 1.21.4 release supports recent Docker Engine API changes. CI checks
+Docker availability before Maven runs; a missing daemon remains a failed
+compatibility gate rather than skipping the PostgreSQL and MySQL tests.
 
 ## Database matrix
 

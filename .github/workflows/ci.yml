@@ -26,4 +26,16 @@ jobs:
           distribution: temurin
           java-version: '21'
           cache: maven
-      - run: ./mvnw --batch-mode --no-transfer-progress -Pcompatibility -pl drizzql-tests,drizzql-demo-spring -am verify
+      - name: Check Docker availability
+        run: |
+          docker version
+          docker info
+      - name: Verify database compatibility
+        run: ./mvnw --batch-mode --no-transfer-progress -Pcompatibility -pl drizzql-tests,drizzql-demo-spring -am verify
+      - name: Upload test failure reports
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: compatibility-test-reports
+          path: '**/target/surefire-reports/**'
+          if-no-files-found: ignore
