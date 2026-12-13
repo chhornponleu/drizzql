@@ -28,9 +28,9 @@ and check operations do not mutate database objects.
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-kit</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 

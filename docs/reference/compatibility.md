@@ -1,7 +1,7 @@
 ---
 layout: docs
 title: Compatibility
-description: Supported Java, database, JDBC driver, framework, and test-gate versions for the current Drizzql snapshot.
+description: Supported Java, database, JDBC driver, framework, and test-gate versions for Drizzql.
 permalink: /reference/compatibility/
 status: limited
 toc: true
@@ -10,7 +10,7 @@ toc: true
 ## Support boundary
 
 - **Supported:** the exact Java, engine, driver, and test combinations below when the corresponding validation gate passes.
-- **Limited:** `0.1.0-SNAPSHOT` is not a released artifact, so this matrix is a source-build guarantee rather than a published binary contract.
+- **Limited:** this matrix describes source builds; verify publication and the release's compatibility gate separately.
 - **Unsupported:** unlisted engines, unsupported Java versions, untested driver/engine combinations, and MariaDB-specific guarantees.
 
 ## Runtime and build baseline
@@ -19,7 +19,7 @@ toc: true
 |---|---|
 | Java | 21; Maven Enforcer accepts `[21,22)` |
 | Maven | 3.9.0 or newer |
-| Drizzql | `0.1.0-SNAPSHOT` |
+| Drizzql | `0.1.1` |
 | Maven Compiler Plugin | 3.13.0 |
 | JUnit | 5.12.2 |
 | Testcontainers | 1.21.4 |
@@ -96,7 +96,7 @@ checks, and applicable demo checks for the pinned combination. It does not:
 - cover an unpinned JDBC driver release;
 - certify every SQL feature an engine supports outside the Drizzql builder;
 - certify application migration SQL or data preservation;
-- publish support for a snapshot artifact.
+- establish that a given artifact has been published.
 
 Use a lower or higher-level JDBC benchmark and the full project verification
 before changing a pinned version.

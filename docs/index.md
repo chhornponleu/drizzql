@@ -64,23 +64,23 @@ List&lt;Task&gt; page = tasks.select()
       </div>
       <div id="install-maven" role="tabpanel" aria-labelledby="install-maven-tab">
         <pre><code class="language-xml">&lt;dependency&gt;
-  &lt;groupId&gt;dev.drizzql&lt;/groupId&gt;
+  &lt;groupId&gt;io.github.chhornponleu&lt;/groupId&gt;
   &lt;artifactId&gt;drizzql-core&lt;/artifactId&gt;
-  &lt;version&gt;0.1.0-SNAPSHOT&lt;/version&gt;
+  &lt;version&gt;0.1.1&lt;/version&gt;
 &lt;/dependency&gt;
 </code></pre>
       </div>
       <div id="install-gradle" role="tabpanel" aria-labelledby="install-gradle-tab" hidden>
-        <pre><code class="language-kotlin">implementation("dev.drizzql:drizzql-core:0.1.0-SNAPSHOT")
+        <pre><code class="language-kotlin">implementation("io.github.chhornponleu:drizzql-core:0.1.1")
 </code></pre>
       </div>
     </div>
   </section>
 
   <aside class="callout callout--note">
-    <strong class="callout__title">Snapshot artifact</strong>
+    <strong class="callout__title">Artifact availability</strong>
     <div class="callout__content">
-      <code>0.1.0-SNAPSHOT</code> is built from this checkout and is not assumed
+      <code>0.1.1</code> is built from this checkout and is not assumed
       to be in Maven Central. Install staged artifacts with
       <code>./mvnw install</code>
       before compiling an external quickstart.

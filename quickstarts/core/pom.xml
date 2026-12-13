@@ -9,11 +9,11 @@
     <properties>
         <maven.compiler.release>21</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
-        <drizzql.version>0.1.0-SNAPSHOT</drizzql.version>
+        <drizzql.version>0.1.1</drizzql.version>
     </properties>
     <dependencies>
         <dependency>
-            <groupId>dev.drizzql</groupId>
+            <groupId>io.github.chhornponleu</groupId>
             <artifactId>drizzql-core</artifactId>
             <version>${drizzql.version}</version>
         </dependency>

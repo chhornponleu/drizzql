@@ -18,7 +18,7 @@ version is outside the tested matrix.
 | SQLite | `Dialects.SQLITE` | Embedded SQLite from the pinned driver | `org.xerial:sqlite-jdbc:3.49.1.0` |
 
 The repository currently builds on Java 21 and uses Drizzql version
-`0.1.0-SNAPSHOT`.
+`0.1.1`.
 
 ## What the test matrix covers
 

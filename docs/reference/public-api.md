@@ -1,7 +1,7 @@
 ---
 layout: docs
 title: Public API
-description: A module and package summary of the Drizzql 0.1.0-SNAPSHOT public surface.
+description: A module and package summary of the Drizzql 0.1.1 public surface.
 permalink: /reference/public-api/
 status: supported
 toc: true
@@ -9,26 +9,26 @@ toc: true
 
 ## Support boundary
 
-- **Supported:** the public classes and interfaces in the three published modules summarized below.
-- **Limited:** this project is currently `0.1.0-SNAPSHOT`; package internals and package-private implementation helpers are not API documentation.
+- **Supported:** the public classes and interfaces in the three modules summarized below.
+- **Limited:** this project is currently `0.1.1`; package internals and package-private implementation helpers are not API documentation.
 - **Unsupported:** inventing ORM-style repositories, query operators, migration application, or plugin systems not present in source.
 
 This page summarizes modules and entry points. It is not generated Javadoc and
-does not claim binary compatibility for snapshot artifacts.
+does not claim binary compatibility.
 
 ## Modules
 
 | Module / artifact | Primary responsibility |
 |---|---|
-| `dev.drizzql:drizzql-core:0.1.0-SNAPSHOT` | Schema declarations, query objects, repositories, JDBC execution, codecs, mapping, transactions, and relations |
-| `dev.drizzql:drizzql-spring-boot-starter:0.1.0-SNAPSHOT` | Spring Boot `Drizzql` auto-configuration and transaction-aware connection use |
-| `dev.drizzql:drizzql-kit:0.1.0-SNAPSHOT` | Schema generation, read-only drift checks, and `SchemaKitCli` |
+| `io.github.chhornponleu:drizzql-core:0.1.1` | Schema declarations, query objects, repositories, JDBC execution, codecs, mapping, transactions, and relations |
+| `io.github.chhornponleu:drizzql-spring-boot-starter:0.1.1` | Spring Boot `Drizzql` auto-configuration and transaction-aware connection use |
+| `io.github.chhornponleu:drizzql-kit:0.1.1` | Schema generation, read-only drift checks, and `SchemaKitCli` |
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-core</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 

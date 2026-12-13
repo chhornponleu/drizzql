@@ -116,7 +116,7 @@ repeated trials on a controlled machine:
 ```bash
 ./mvnw -pl drizzql-benchmarks -am package
 java -Xmx4g \
-  -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.0-SNAPSHOT.jar \
+  -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.1.jar \
   --sizes=1000,10000 \
   --batch-size=1000 \
   --warmup=1000 \

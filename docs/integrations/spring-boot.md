@@ -16,9 +16,9 @@ For Maven:
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-spring-boot-starter</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 

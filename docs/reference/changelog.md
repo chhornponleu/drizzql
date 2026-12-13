@@ -1,7 +1,7 @@
 ---
 layout: docs
 title: Changelog
-description: Source-based changelog for the unreleased Drizzql 0.1.0-SNAPSHOT.
+description: Source-based changelog for the unreleased Drizzql 0.1.1.
 permalink: /reference/changelog/
 status: supported
 toc: true
@@ -10,10 +10,10 @@ toc: true
 ## Support boundary
 
 - **Supported:** the features represented by the current source and its verification suites.
-- **Limited:** the repository has no release tag; entries below describe `0.1.0-SNAPSHOT` rather than a published release.
-- **Unsupported:** treating this unreleased snapshot or documentation claims as a semantic-version or binary-compatibility guarantee.
+- **Limited:** these entries describe the `0.1.1` source; check Maven Central for publication status.
+- **Unsupported:** treating documentation claims as a semantic-version or binary-compatibility guarantee.
 
-## 0.1.0-SNAPSHOT
+## 0.1.1
 
 ### Added
 
@@ -71,6 +71,4 @@ toc: true
 - automatic migration application or migration-history tracking;
 - streaming/reactive query execution.
 
-No earlier release tags are present in the repository at this snapshot.
-Update this page only from shipped or explicitly snapshot-approved source
-behavior.
+Update this page only from shipped or explicitly approved source behavior.

@@ -6,7 +6,7 @@ review and publish the validated deployment in the Central Portal. Maven
 Central is recommended for public Java libraries because consumers do not
 need a custom repository or GitHub credentials.
 
-The release contains `dev.drizzql:drizzql-parent`, `drizzql-core`,
+The release contains `io.github.chhornponleu:drizzql-parent`, `drizzql-core`,
 `drizzql-spring-boot-starter`, and `drizzql-kit`. Tests, demos, and benchmarks
 are not published. This workflow does not create a GitHub Release or publish
 snapshots.
@@ -17,10 +17,9 @@ The repository includes the [MIT License](../LICENSE) and matching Maven
 metadata. The release check requires both the license file and POM entry.
 
 1. Sign in to the [Central Portal](https://central.sonatype.com/) and
-   [verify the `dev.drizzql` namespace](https://central.sonatype.org/register/namespace/).
-   This normally requires control of `drizzql.dev` and a DNS TXT record. If you
-   cannot verify it, decide on a different group ID before your first release;
-   changing coordinates affects consumers and is not automated here.
+   [verify the `io.github.chhornponleu` namespace](https://central.sonatype.org/register/namespace/).
+   Follow the Portal's GitHub verification instructions. Maven coordinates use
+   this namespace; Java packages remain `dev.drizzql`.
 2. Generate a [Central Portal user token](https://central.sonatype.org/publish/generate-portal-token/).
    Store its username and password as GitHub Actions environment secrets
    `CENTRAL_USERNAME` and `CENTRAL_PASSWORD`. These are token values, not the
@@ -49,13 +48,13 @@ The Portal computes checksums; `autoPublish` is disabled.
 ## Prepare and stage a release
 
 1. Ensure the license and namespace prerequisites are complete. Pick an unused
-   version, for example `0.1.0` or `0.1.0-rc.1`. Central releases are
+   version, for example `0.1.1` or `0.1.1-rc.1`. Central releases are
    immutable: a published version cannot be replaced.
 2. On the release branch, update all reactor POM versions and parent references:
 
    ```bash
    ./mvnw --batch-mode org.codehaus.mojo:versions-maven-plugin:2.18.0:set \
-     -DnewVersion=0.1.0 -DgenerateBackupPoms=false
+     -DnewVersion=0.1.1 -DgenerateBackupPoms=false
    ```
 
    Review the resulting changes. The workflow accepts `vMAJOR.MINOR.PATCH`
@@ -64,8 +63,8 @@ The Portal computes checksums; `autoPublish` is disabled.
 3. Commit the release version, then create and push the tag:
 
    ```bash
-   git tag -a v0.1.0 -m "Release v0.1.0"
-   git push origin v0.1.0
+   git tag -a v0.1.1 -m "Release v0.1.1"
+   git push origin v0.1.1
    ```
 
    Push the release branch as well according to your normal review policy.

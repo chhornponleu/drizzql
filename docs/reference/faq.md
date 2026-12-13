@@ -10,7 +10,7 @@ toc: true
 ## Support boundary
 
 - **Supported:** these answers describe the current public source, tests, and pinned compatibility profiles.
-- **Limited:** a future release can expand or break a `0.1.0-SNAPSHOT` surface.
+- **Limited:** a future release can expand or break a `0.1.1` surface.
 - **Unsupported:** interpreting Drizzql as a full ORM, migration engine, or arbitrary SQL fragment builder.
 
 ## Is Drizzql an ORM?

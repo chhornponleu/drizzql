@@ -14,9 +14,9 @@ provides a `DataSource`, chooses a dialect, and constructs `Drizzql`.
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-core</artifactId>
-  <version>0.1.0-SNAPSHOT</version>
+  <version>0.1.1</version>
 </dependency>
 ```
 

@@ -11,7 +11,7 @@ Use Java 21 and the Maven wrapper from the repository root:
 
 ```bash
 ./mvnw -pl drizzql-benchmarks -am package
-java -Xmx4g -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.0-SNAPSHOT.jar
+java -Xmx4g -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.1.jar
 ```
 
 By default, the runner measures 100,000, 500,000, and 1,000,000 rows, with
@@ -21,7 +21,7 @@ list operation. Each case creates and removes its own temporary SQLite database.
 Use smaller inputs for a smoke run, or request multiple measured runs:
 
 ```bash
-java -Xmx4g -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.0-SNAPSHOT.jar \
+java -Xmx4g -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.1.jar \
   --sizes=1000,10000 --batch-size=1000 --warmup=1000 --runs=2
 ```
 

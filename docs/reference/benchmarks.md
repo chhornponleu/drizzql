@@ -28,7 +28,7 @@ workload also uses Hibernate. MyBatis and `JdbcTemplate` execute handwritten
 SQL.
 
 The current module pins Hibernate `6.6.29.Final`, MyBatis `3.5.19`, SQLite JDBC
-`3.49.1.0`, and Drizzql `0.1.0-SNAPSHOT`. Spring components come from the
+`3.49.1.0`, and Drizzql `0.1.1`. Spring components come from the
 Spring Boot `3.4.4` dependency platform.
 
 ## Run
@@ -43,7 +43,7 @@ Run the shaded executable:
 
 ```bash
 java -Xmx4g \
-  -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.0-SNAPSHOT.jar
+  -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.1.jar
 ```
 
 Default arguments are:
@@ -58,7 +58,7 @@ A smaller repeatable run is:
 
 ```bash
 java -Xmx4g \
-  -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.0-SNAPSHOT.jar \
+  -jar drizzql-benchmarks/target/drizzql-benchmarks-0.1.1.jar \
   --sizes=1000,10000 \
   --batch-size=1000 \
   --warmup=1000 \

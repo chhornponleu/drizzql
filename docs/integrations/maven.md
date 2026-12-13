@@ -8,18 +8,18 @@ toc: true
 ---
 
 Drizzql requires Java 21. The repository's current module version is
-`0.1.0-SNAPSHOT`.
+`0.1.1`.
 
 ## Core
 
 ```xml
 <properties>
   <maven.compiler.release>21</maven.compiler.release>
-  <drizzql.version>0.1.0-SNAPSHOT</drizzql.version>
+  <drizzql.version>0.1.1</drizzql.version>
 </properties>
 
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-core</artifactId>
   <version>${drizzql.version}</version>
 </dependency>
@@ -65,7 +65,7 @@ The starter replaces the need to depend on core directly:
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-spring-boot-starter</artifactId>
   <version>${drizzql.version}</version>
 </dependency>
@@ -86,7 +86,7 @@ drift checks:
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-kit</artifactId>
   <version>${drizzql.version}</version>
 </dependency>
@@ -95,11 +95,10 @@ drift checks:
 `drizzql-kit` includes core transitively. Flyway is not included by the kit and
 must be selected separately when it is the migration runner.
 
-## Standard coordinates and local snapshots
+## Standard coordinates and local builds
 
-The standard coordinates are `dev.drizzql:<artifact>:<version>`. The repository
-does not contain a publishing configuration or repository URL that proves the
-current snapshot is publicly resolvable.
+The standard coordinates are `io.github.chhornponleu:<artifact>:<version>`.
+Confirm a release is published to Maven Central before relying on it publicly.
 
 For a source checkout, install modules to the local Maven repository:
 
@@ -107,9 +106,8 @@ For a source checkout, install modules to the local Maven repository:
 ./mvnw install -DskipTests
 ```
 
-Then the quickstart or an external Maven project can resolve the snapshot from
-the normal local repository. Replace `0.1.0-SNAPSHOT` with the version published
-by your organization for production use.
+Then the quickstart or an external Maven project can resolve the artifacts from
+the normal local repository. Use a published version for production.
 
 ## Verify a build
 

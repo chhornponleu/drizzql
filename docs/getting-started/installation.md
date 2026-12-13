@@ -8,7 +8,7 @@ toc: true
 ---
 
 The Drizzql source checkout currently builds version
-`0.1.0-SNAPSHOT`. It targets Java 21 and is split into small Maven modules.
+`0.1.1`. It targets Java 21 and is split into small Maven modules.
 
 ## Core dependency
 
@@ -16,12 +16,12 @@ Add `drizzql-core` and the JDBC driver for the database you run:
 
 ```xml
 <properties>
-  <drizzql.version>0.1.0-SNAPSHOT</drizzql.version>
+  <drizzql.version>0.1.1</drizzql.version>
 </properties>
 
 <dependencies>
   <dependency>
-    <groupId>dev.drizzql</groupId>
+    <groupId>io.github.chhornponleu</groupId>
     <artifactId>drizzql-core</artifactId>
     <version>${drizzql.version}</version>
   </dependency>
@@ -43,7 +43,7 @@ Choose one driver for the deployment database. The current tested drivers are:
 | MySQL 8.4 | `com.mysql:mysql-connector-j` | 9.2.0 |
 | SQLite | `org.xerial:sqlite-jdbc` | 3.49.1.0 |
 
-The snapshot version is not a claim that the artifact is published to a public
+The version shown is not a claim that the artifact is published to a public
 repository. From a source checkout, install it in the local Maven repository
 before resolving it from another project:
 
@@ -59,7 +59,7 @@ starter and include Boot's JDBC support:
 ```xml
 <dependencies>
   <dependency>
-    <groupId>dev.drizzql</groupId>
+    <groupId>io.github.chhornponleu</groupId>
     <artifactId>drizzql-spring-boot-starter</artifactId>
     <version>${drizzql.version}</version>
   </dependency>
@@ -106,7 +106,7 @@ does not apply migrations.
 
 ```xml
 <dependency>
-  <groupId>dev.drizzql</groupId>
+  <groupId>io.github.chhornponleu</groupId>
   <artifactId>drizzql-kit</artifactId>
   <version>${drizzql.version}</version>
 </dependency>
