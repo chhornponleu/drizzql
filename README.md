@@ -98,3 +98,6 @@ are valid release combinations. See [the compatibility matrix](docs/compatibilit
 The compatibility command requires a running Docker-compatible Testcontainers
 runtime. CI is configured with pinned Java 21, PostgreSQL 17.12, MySQL 8.4.13, and
 driver/container versions managed by the parent POM.
+
+Maintainers: see the [Maven Central release guide](docs/RELEASING.md) for
+namespace setup, signing, tag-triggered staging, and manual publication.
